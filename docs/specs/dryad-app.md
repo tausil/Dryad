@@ -102,7 +102,7 @@ Drawings are strokes attached to a section. The reading column has a fixed width
 - Saving writes a temporary file, then swaps it in. If the file changed on disk meanwhile, the app shows both versions instead of overwriting.
 - HTML inside notes is cleaned before display.
 - The app never runs git. Commits stay a separate, deliberate step.
-- **The repo is public.** Annotations become public once pushed. The app says so beside the save status.
+- **Annotations are private.** `annotations/` is ignored by git, so it stays on this laptop and GitHub does not back it up. The app says so beside the save status.
 
 ## Academic standards
 
