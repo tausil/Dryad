@@ -52,14 +52,15 @@ pub fn marks(repo: &Path, id: &str) -> Result<Vec<Mark>, String> {
 
 pub fn change(repo: &Path, id: &str, change: Change) -> Result<(), Refused<Box<Option<Mark>>>> {
     let _turn = BUSY.lock();
+    let path = marks_file(repo, id).ok_or(Refused::Failed("This page cannot be marked.".into()))?;
+    let seen = fs::read_to_string(&path).ok();
     let mut all = marks(repo, id).map_err(Refused::Failed)?;
     change.apply(&mut all).map_err(Refused::Changed)?;
-    let path = marks_file(repo, id).ok_or(Refused::Failed("This page cannot be marked.".into()))?;
     let source = match id.starts_with("ideas/") {
         true => "ideas.md".to_string(),
         false => format!("{id}.md"),
     };
-    swap(&path, &marks::write(&source, &all)).map_err(Refused::Failed)
+    swap(&path, seen.as_deref(), &marks::write(&source, &all)).map_err(Refused::Failed)
 }
 
 fn note_file(repo: &Path, id: &str) -> Option<PathBuf> {
@@ -86,11 +87,12 @@ pub fn set_words(repo: &Path, id: &str, was: &str, now: &str) -> Result<(), Refu
         return Err(Refused::Changed(saved));
     }
     let new = words::write(&note, now).map_err(fail)?;
-    swap(&path, &new).map_err(Refused::Failed)
+    swap(&path, Some(&note), &new).map_err(Refused::Failed)
 }
 
-/// Write beside the file, then swap it in, so a crash never leaves half a file.
-fn swap(path: &Path, text: &str) -> Result<(), String> {
+/// Write beside the file, then swap it in, so a crash never leaves half a file. `seen` is what
+/// the file held when this save began: an editor may have saved the same file since.
+fn swap(path: &Path, seen: Option<&str>, text: &str) -> Result<(), String> {
     let new = path.with_extension("saving");
     let save = || {
         fs::create_dir_all(path.parent().unwrap_or(path))?;
@@ -98,10 +100,16 @@ fn swap(path: &Path, text: &str) -> Result<(), String> {
         file.write_all(text.as_bytes())?;
         file.sync_all()?;
         drop(file);
+        if fs::read_to_string(path).ok().as_deref() != seen {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
         fs::rename(&new, path)
     };
-    save().map_err(|_: io::Error| {
+    save().map_err(|e: io::Error| {
         let _ = fs::remove_file(&new);
+        if e.kind() == io::ErrorKind::AlreadyExists {
+            return "Another program saved this file at the same moment, so nothing was written over it. Try again.".into();
+        }
         "The file could not be written. Check that the disk is not full and that no other program has the file open.".into()
     })
 }
@@ -114,6 +122,16 @@ mod tests {
         let repo = std::env::temp_dir().join(format!("dryad-{name}-{}", std::process::id()));
         fs::create_dir_all(repo.join("papers")).unwrap();
         repo
+    }
+
+    #[test]
+    fn a_save_by_another_program_is_not_overwritten() {
+        let path = folder("meanwhile").join("note.md");
+        fs::write(&path, "theirs").unwrap();
+        assert!(swap(&path, Some("before"), "mine").is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "theirs");
+        assert!(!path.with_extension("saving").exists());
+        assert_eq!(swap(&path, Some("theirs"), "mine"), Ok(()));
     }
 
     #[test]
