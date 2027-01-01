@@ -18,11 +18,11 @@ This is a study note, not the paper. The figures and code are made for this note
 
 ## In one minute
 
-**Problem.** Developers rarely write their own encryption or login code. They call a ready-made security API. The API can be excellent and the program still unsafe, because one wrong setting quietly switches the protection off.
+**Problem.** Developers usually call a ready-made security API for encryption or login instead of writing their own. The API can be excellent and the program still unsafe, because one wrong setting quietly switches the protection off.
 
-**What the authors did.** They searched for every good study on *finding* these mistakes, kept 69, and sorted them: which APIs, which mistakes, which detection methods, and how the methods were tested.
+**What the authors did.** They searched widely for studies on *finding* these mistakes, kept 69, and sorted them: which APIs, which mistakes, which detection methods, and how the methods were tested.
 
-**Result.** They list 6 kinds of API and 30 kinds of misuse. Of the 69 studies, 66 use hand-made rules or patterns and only 3 use machine learning (p. 21). Most look at cryptography and secure connections (pp. 6-7). Only 4 generate a fix suited to the program (p. 21).
+**Result.** They list 6 kinds of API and 30 kinds of misuse. Of the 69 studies, 66 compare code with rules or patterns, a few of them learned from code examples, and only 3 use machine learning (p. 21). Most look at cryptography and secure connections (pp. 6-7). Only 4 generate a fix suited to the program (p. 21).
 
 **The lesson.** Security code can run perfectly and still protect nothing. Finding the mistake is well studied. Helping someone fix it is not.
 
@@ -37,6 +37,7 @@ This is a study note, not the paper. The figures and code are made for this note
 - **Integrity:** nobody can change the data without being noticed.
 - **Authentication:** proving who you are.
 - **Authorization:** deciding what you may do.
+- **Static detector:** a tool that looks for mistakes by reading code, without running it.
 - **Systematic literature review:** a survey with a written, repeatable search plan, so that papers are not chosen by taste.
 
 ### Cryptography in six pieces
@@ -44,7 +45,7 @@ This is a study note, not the paper. The figures and code are made for this note
 The paper groups low-level cryptography into six parts (pp. 7-8):
 
 - **Symmetric encryption:** one shared key locks and unlocks. Data is usually cut into fixed-size *blocks*.
-- **Asymmetric encryption:** a public key locks and a private key unlocks. Used the other way round, it makes a *digital signature* that anyone can check.
+- **Asymmetric encryption:** a public key locks and a private key unlocks. Used the other way round, it makes a *digital signature* that anyone can check. RSA and ECC are two well-known families.
 - **Hash:** turns any input into a short fixed-length value. Changing the input a little changes the hash completely. A *message authentication code* (MAC) adds a secret key, so it also shows who sent the data.
 - **Key derivation:** turns a password into a key. It mixes in a random *salt* and repeats the work many times (*iterations*) to slow down guessing.
 - **Key storage:** a protected place for keys.
@@ -84,7 +85,7 @@ Read $\land$ as "and". Each word stands for a group joined by "or". For example,
 | Added by following citations | 42 |
 | **Total** | **69** |
 
-**Follow the numbers.** $27 + 42 = 69$. So 42 of 69, or 61%, came from following the references and citations of papers already found, a method called *snowballing*. My take: the search words alone missed most of the field, so copy the snowballing step if you do your own review.
+**Follow the numbers.** $27 + 42 = 69$. So 42 of 69, or 61%, came from following the references and citations of papers already found, a method called *snowballing*. My take: the search words alone missed most of the 69 studies, so copy the snowballing step if you do your own review.
 
 The search ran in November 2022 (p. 5). To be kept, a paper had to be in English, peer-reviewed in a ranked venue, and at least six pages long (p. 5, Table 2).
 
@@ -125,9 +126,9 @@ For a million guesses, 1 iteration costs a million steps and 1,000 iterations co
 | ID | Misuse | What goes wrong |
 |---|---|---|
 | M4 | Unsafe encryption settings | An unsafe mode, a predictable starting value or weak padding leaks information |
-| M6 | Outdated algorithms | DES, RC4, MD5 and SHA-1 were once common and now have known weaknesses |
+| M6 | Outdated algorithms | Ciphers such as DES and RC4, and hashes such as MD5 and SHA-1, were once considered secure and now have known weaknesses |
 
-**M4 by hand.** The best-known unsafe mode is *Electronic Codebook* (ECB), which encrypts every block separately (p. 14). Suppose the app encrypts three orders, each filling one block:
+**M4 by hand.** A common unsafe mode is *Electronic Codebook* (ECB), which encrypts every block separately (p. 14). Suppose the app encrypts three orders, each filling one block:
 
 | Order | With ECB | With a fresh random start |
 |---|---|---|
@@ -163,7 +164,7 @@ OAuth has three roles: the *user*, the *service provider* that holds the account
 | M15 | Unsafe redirection | The login page opens where a bad app can watch it |
 | M16 | Missing authentication | One side never checks who the other is |
 | M17 | Unsafe grant type | The *implicit* flow hands over a token not tied to one app |
-| M18 | No PKCE | A stolen code can be exchanged by the thief |
+| M18 | No PKCE (Proof Key for Code Exchange) | A stolen code can be exchanged by the thief |
 
 **M13 in steps.** Before sending Ana to log in, the app stores a random `state` in her session, say 7Q4. The reply must bring back 7Q4. An attacker who tricks her browser into sending a forged reply does not know that value, so the app rejects it. The paper calls the attack *cross-site request forgery* (p. 16).
 
@@ -212,7 +213,7 @@ Nearly every detector has the same parts (pp. 18-19, Figure 9):
 
 It is like a guest list against a list of banned people. Forget a name on the guest list and a friend is stopped. Forget a name on the banned list and a troublemaker walks in. Most studies chose misuse patterns to avoid too many false alarms (p. 21).
 
-**Choice 2: fixed rules or templates?** Hard-coded rules, such as "no constant keys", are simple to write but hard to extend. Templates describe use more abstractly, as a small language, a graph, a state machine or code learned from examples (p. 22). CrySL, for instance, is a language in which experts write down correct use.
+**Choice 2: fixed rules or templates?** Hard-coded rules, such as "no constant keys", are simple to write but hard to extend. Templates describe use more abstractly, as a small language, a graph, a state machine or code learned from examples (p. 22). CrySL, for instance, is a language in which experts write down correct use, and CogniCrypt is a tool that checks Java code against it. CryptoLint instead has six misuse rules built in (pp. 22-23).
 
 **Choice 3: read the code or run it?** (pp. 23-25)
 
@@ -224,7 +225,7 @@ It is like a guest list against a list of banned people. Forget a name on the gu
 
 **The heart of static analysis is a simple question: which values can reach this call?** Following them is called *data flow analysis*. If it stays inside one function it is *intra-procedural*. If it follows values between functions it is *inter-procedural*, which catches more complex mistakes (p. 23). *Backward slicing* starts at the call and walks back, keeping only the lines that matter (p. 24).
 
-**The three machine learning studies** turn code into numbers and then sort it into correct or incorrect. They used API call sequences, word importance scores and graphs of the code (p. 26). One of them took its training labels from CogniCrypt, an existing rule-based tool, so its results depend on how good that tool is (pp. 26-27).
+**The three machine learning studies** turn code into numbers and then sort it into correct or incorrect. They used API call sequences, word importance scores and graphs of the code (p. 26). One of them took its training labels from CogniCrypt, so its results depend on how good that tool is (pp. 26-27).
 
 ### Try it in code
 
@@ -246,15 +247,17 @@ def check(code):
     # Data flow: names that hold a constant
     fixed = {n.targets[0].id for n in ast.walk(tree)
              if isinstance(n, ast.Assign)
+             and isinstance(n.targets[0], ast.Name)
              and isinstance(n.value, ast.Constant)}
     for n in ast.walk(tree):
         if not isinstance(n, ast.Call):
             continue
         name = ast.unparse(n.func)
-        args = [ast.unparse(a) for a in n.args]
+        args = [*n.args, *(k.value for k in n.keywords)]
+        args = [ast.unparse(a) for a in args] or [""]
         if name == "AES.new" and args[0] in fixed:
             print(n.lineno, "M1 constant key")
-        if name == "AES.new" and "ECB" in args[1]:
+        if name == "AES.new" and "ECB" in str(args):
             print(n.lineno, "M4 ECB mode")
         if name == "hashlib.new" and args[0] == "'MD5'":
             print(n.lineno, "M6 broken hash")
@@ -363,7 +366,7 @@ The tool did not change, yet in the last case about 44 of every 45 alarms are fa
 - **Official examples.** One large provider's own sample code left out the OAuth `state` value (p. 16).
 - **Defaults.** In Java's cryptography API, asking for AES without naming a mode gives ECB (p. 32).
 
-**What it means.** "The developer was careless" is a poor explanation. The unsafe path is often the easy one, so better defaults and examples could prevent mistakes before any detector runs.
+**What it means (my take).** "The developer was careless" is a poor explanation. The unsafe path is often the easy one, so better defaults and examples could prevent mistakes before any detector runs.
 
 ### How the field detects misuse
 
@@ -393,13 +396,13 @@ The tool did not change, yet in the last case about 44 of every 45 alarms are fa
 | Braga et al. | 384 | synthetic |
 | Fischer et al. | 16,346 | real snippets |
 
-**What it means.** Two tools tested on different data cannot be ranked fairly. None of the reviewed studies explicitly considered the two biases explained above (p. 31).
+**What it means.** Two tools tested on different data cannot be ranked fairly (my take). None of the reviewed studies explicitly considered the two biases explained above (p. 31).
 
 ### What developers do with the warnings
 
 **What they found.** When researchers reported misuses, developers acknowledged 71%, 52% and 20% of them in three studies (p. 32). Some ignored findings in test or archived code. Others wanted to see a working attack first. Some agreed but could not fix the problem, for example because older systems still had to work (p. 32).
 
-**What it means.** A correct alarm is not yet a safer program. A useful tool also shows *why it matters here* and *what to change*.
+**What it means (my take).** A correct alarm is not yet a safer program. A useful tool also shows *why it matters here* and *what to change*.
 
 ### The 14 open problems
 
@@ -430,7 +433,7 @@ The authors sort them into three groups (pp. 29-33, Figure 14):
 
 | Topic | One place | Another place |
 |---|---|---|
-| Studies using code examples | 3 (p. 19, text) | 6 (p. 19, Figure 10a; the text also cites six) |
+| Studies using code examples | 3 (p. 19, text) | 6 (p. 19, Figure 10a; section 6.1 also names six: S2, S18, S29, S45, S46, S65) |
 | Static studies | 42 (p. 34) | 44 (p. 23, adding up Figure 12b) |
 | Performance measures | 10 (pp. 1, 28) | 11 (p. 34) |
 | Technical challenges | "five" (p. 30) | four are described (pp. 30-31) |
@@ -469,7 +472,7 @@ Thesis and build ideas are in [ideas.md](../ideas.md).
 ## Connections
 
 - **Related note:** [What Must an Agent Remember to Undo Its Work?](agent-undo.md). That paper supplies a way to take back one early edit and keep the later ones. This review shows a place where it might help: an insecure choice that later code depends on. Joining them is my idea, not a claim from either paper.
-- **Shared pattern to watch:** both weigh *acting wrongly* against *holding back*. There it is a wrong repair against a deferral. Here it is a false alarm against a miss.
+- **Shared pattern to watch (my take):** both weigh *acting wrongly* against *holding back*. There it is a wrong repair against a deferral. Here it is a false alarm against a miss.
 - **Read next, all cited by this paper (pp. 34-37):**
   - Krüger et al. 2019, *CrySL*: how experts can write down correct use.
   - Rahaman et al. 2019, *CryptoGuard*: static detection on very large Java projects.
