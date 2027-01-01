@@ -30,7 +30,7 @@ fn shows_every_paper_and_idea() {
     let count = |k| g.nodes.iter().filter(|n| n.kind == k).count();
     assert_eq!(
         (count(Kind::Paper), count(Kind::Unread), count(Kind::Idea)),
-        (2, 3, 6)
+        (3, 2, 6)
     );
     let undo = g
         .nodes

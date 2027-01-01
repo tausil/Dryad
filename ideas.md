@@ -58,7 +58,7 @@ Status is `idea`, `chosen`, `building` or `done`. A "gap" means a paper says it 
 - **Question:** do people make safer choices when an AR warning shows how old its information is?
 - **Why it matters:** if a warning simply disappears, someone could take that to mean the road is clear.
 - **Backed by:**
-  - [A Field-Validated Framework Integrating Digital Twins and AR](https://arxiv.org/abs/2612.46748) (Part). It warns that an empty display could suggest a clear road (p. 3) and leaves testing how pedestrians respond to future work (p. 12).
+  - [A Field-Validated Framework Integrating Digital Twins and AR](papers/ar-blind-spot.md) (Read). Its glasses remove a cue after 0.5 s without fresh data (p. 7). It warns that an empty display could suggest a clear road (p. 3) and leaves testing how pedestrians respond to future work (p. 12).
   - [Wearable AR System for Real-Time Pedestrian Conflict Alerts](https://doi.org/10.3390/electronics14010099) (Abstract). Tests accuracy and delay; its abstract mentions no study of how people respond.
   - [Differences in drivers' dependence on AR warning information](https://doi.org/10.3389/frvir.2025.1638823) (Abstract). Novice drivers relied more on AR cues in easier daytime conditions. These were drivers, not pedestrians.
 - **Method:** a simulated crossing on a screen or headset, never a real road. Compare a normal warning, one that fades with age, and one that says "no data".

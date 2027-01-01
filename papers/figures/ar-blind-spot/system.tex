@@ -1,0 +1,11 @@
+\begin{tikzpicture}[fig,s/.style={box,text width=4.1cm,minimum height=1.05cm,align=flush center}]
+\node[s] (g) at (0,0) {\textbf{Glasses}\\draw the cue, or remove it};
+\node[s,draw=blue,line width=1.3pt] (r) at (0,-2.2) {\textbf{Roadside unit}\\find and rate the hidden vehicle};
+\node[s] (d) at (0,-4.4) {\textbf{Wide-area twin}\\choose the next roadside unit};
+\draw[flow] ([xshift=-16pt]g.south)--node[line,left=2pt] {head pose}([xshift=-16pt]r.north);
+\draw[flow] ([xshift=16pt]r.north)--node[line,right=2pt] {forecast, level, time}([xshift=16pt]g.south);
+\draw[flow] ([xshift=-16pt]r.south)--node[line,left=2pt] {local state}([xshift=-16pt]d.north);
+\draw[flow] ([xshift=16pt]d.north)--node[line,right=2pt] {switch order}([xshift=16pt]r.south);
+\draw[blue,line width=1.3pt] (4.1,.5)--(4.1,-2.7); \node[line,anchor=west] at (4.25,-.95) {Fast loop:}; \node[line,anchor=west] at (4.25,-1.35) {every warning};
+\draw[soft,line width=1.3pt] (4.1,-3)--(4.1,-4.9); \node[line,anchor=west] at (4.25,-3.75) {Slow loop:}; \node[line,anchor=west] at (4.25,-4.15) {changing units};
+\end{tikzpicture}

@@ -1,0 +1,9 @@
+\begin{tikzpicture}[fig,x=.2cm]
+\foreach \n/\v/\l [count=\i from 0] in {Distance and heading/19.55/19.55 m,Distance only/30.09/30.09 m,Wait for link loss/37.91/37.91 m}{
+ \begin{scope}[yshift=-\i*.72cm]
+  \node[line,anchor=east] at (-.6,0) {\n};
+  \fill[panel] (0,-.21) rectangle (50,.21); \fill[blue] (0,-.21) rectangle (\v,.21);
+  \node[line,anchor=west,font=\figfont\footnotesize\bfseries] at (\v+.4,0) {\l};
+ \end{scope}}
+\node[sub,anchor=west] at (-.6,-2.15) {Median distance along the route when the switch began. Shorter is earlier.};
+\end{tikzpicture}
