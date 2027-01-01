@@ -3,7 +3,7 @@ mod map;
 use dryad_core::graph::{Graph, Kind, Node};
 use gloo_net::http::Request;
 use leptos::{ev, prelude::*, task::spawn_local};
-use map::Map;
+use map::{Map, Scene};
 
 fn main() {
     mount_to_body(App);
@@ -40,6 +40,7 @@ pub fn open(id: &str) {
 #[component]
 fn App() -> impl IntoView {
     let graph = RwSignal::new(Graph::default());
+    let scene = StoredValue::new_local(Scene::new(Graph::default()));
     let error = RwSignal::new(String::new());
     let chosen = RwSignal::new(hash());
     let (search, topic, as_list) = (
@@ -93,7 +94,7 @@ fn App() -> impl IntoView {
         <main class:open=move || !chosen.get().is_empty()>
             <section class="map" aria-label="Library">
                 <Show when=move || !error.get().is_empty()><p class="message" role="alert">{error}</p></Show>
-                <Show when=move || as_list.get() fallback=move || view! { <Map graph chosen search topic /> }>
+                <Show when=move || as_list.get() fallback=move || view! { <Map scene graph chosen search topic /> }>
                     <List graph search topic />
                 </Show>
             </section>
@@ -147,6 +148,7 @@ fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView {
         html.set(String::new());
         if let Some(p) = pane.get() {
             p.set_scroll_top(0);
+            let _ = p.focus();
         }
         if id.is_empty() || id.contains("://") {
             return;
@@ -194,7 +196,7 @@ fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView {
         })
     };
     view! {
-        <aside class="reader" node_ref=pane aria-label="Reader">
+        <aside class="reader" tabindex="-1" node_ref=pane aria-label="Reader">
             <div class="bar">
                 <span>{move || node().map(|n| if n.topic.is_empty() { kind_name(n.kind).to_string() } else { format!("{} · {}", kind_name(n.kind), n.topic) })}</span>
                 <button on:click=move |_| open("")>"Close"</button>

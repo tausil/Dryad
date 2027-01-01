@@ -34,7 +34,7 @@ You need [Rust](https://rustup.rs) with the `wasm32-unknown-unknown` target, and
 | Paper | an entry in `README.md`, filled in once it links a study note |
 | Idea | a numbered section in `ideas.md` |
 | Concept | a file in `concepts/` |
-| Line, and its reason | a link in an idea or concept, and the sentence after it |
+| Line, and its reason | a link in an idea or concept. The reason is the text after a label such as `(Read).`, or the whole line if there is no label |
 
 ## Check it
 

@@ -12,7 +12,7 @@ use std::f64::consts::{PI, TAU};
 
 const RADIUS: f64 = 9.0;
 
-struct Scene {
+pub struct Scene {
     graph: Graph,
     edges: Vec<(usize, usize)>,
     layout: Layout,
@@ -27,7 +27,7 @@ struct Scene {
 }
 
 impl Scene {
-    fn new(graph: Graph) -> Self {
+    pub fn new(graph: Graph) -> Self {
         let find = |id: &str| graph.nodes.iter().position(|n| n.id == id);
         let edges: Vec<_> = graph
             .edges
@@ -239,17 +239,21 @@ fn label(title: &str) -> Vec<String> {
 
 #[component]
 pub fn Map(
+    /// Kept by the app, so positions survive switching to the list and back.
+    scene: StoredValue<Scene, LocalStorage>,
     graph: RwSignal<Graph>,
     chosen: RwSignal<String>,
     search: RwSignal<String>,
     topic: RwSignal<String>,
 ) -> impl IntoView {
     let canvas = NodeRef::<Canvas>::new();
-    let scene = StoredValue::new_local(Scene::new(Graph::default()));
     let tip = RwSignal::new(None::<(f64, f64, String)>);
 
     Effect::new(move || {
-        scene.set_value(Scene::new(graph.get()));
+        let g = graph.get();
+        if scene.with_value(|s| s.graph != g) {
+            scene.set_value(Scene::new(g));
+        }
         animate(scene, canvas, chosen, search, topic);
     });
     Effect::new(move || {
@@ -327,6 +331,7 @@ pub fn Map(
         });
         animate(scene, canvas, chosen, search, topic);
     };
+    let cancelled = move |_: ev::PointerEvent| scene.update_value(|s| s.press = None);
     let left = move |_| {
         scene.update_value(|s| s.hover = None);
         tip.set(None);
@@ -338,7 +343,7 @@ pub fn Map(
     };
     view! {
         <canvas node_ref=canvas role="img" aria-label="Graph of papers, concepts and ideas. Use Show list for a keyboard-friendly version."
-            on:pointerdown=pressed on:pointermove=moved on:pointerup=released on:pointerleave=left on:wheel=zoomed on:dblclick=fit />
+            on:pointerdown=pressed on:pointermove=moved on:pointerup=released on:pointercancel=cancelled on:pointerleave=left on:wheel=zoomed on:dblclick=fit />
         <ul class="legend">
             <li><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="#257de0" /></svg>"Paper with a note"</li>
             <li><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="#257de0" stroke-width="2" /></svg>"Not read yet"</li>
@@ -370,6 +375,7 @@ fn frame(
     search: RwSignal<String>,
     topic: RwSignal<String>,
 ) {
+    scene.try_update_value(|s| s.running = false);
     let Some(c) = canvas.try_get_untracked().flatten() else {
         return;
     };
@@ -387,12 +393,20 @@ fn frame(
     else {
         return;
     };
+    // People who ask their system for less motion see the finished layout straight away.
+    let still = window()
+        .match_media("(prefers-reduced-motion: reduce)")
+        .ok()
+        .flatten()
+        .is_some_and(|m| m.matches());
     let moving = scene.try_update_value(|s| {
-        s.running = false;
         let held = s
             .press
             .and_then(|(node, _, dragged)| node.filter(|_| dragged));
-        let moving = s.layout.step(held);
+        let mut moving = s.layout.step(held);
+        while moving && still {
+            moving = s.layout.step(held);
+        }
         if s.auto {
             s.fit(w, h);
         }
