@@ -74,9 +74,13 @@ pub fn write(source: &str, all: &[Mark]) -> String {
     let items: Vec<Value> = all
         .iter()
         .map(|m| {
-            let mut body = vec![json!({
-                "type": "TextualBody", "purpose": "tagging", "value": m.label.name()
-            })];
+            let mut body = vec![];
+            // A note on the whole page has no label on screen, so the file has none either.
+            if !m.quote.is_empty() {
+                body.push(json!({
+                    "type": "TextualBody", "purpose": "tagging", "value": m.label.name()
+                }));
+            }
             if !m.note.is_empty() {
                 body.push(json!({
                     "type": "TextualBody", "purpose": "commenting",
@@ -110,8 +114,12 @@ pub fn read(text: &str) -> Option<Vec<Mark>> {
     let one = |a: &Value| {
         let body = a["body"].as_array()?;
         let of = |purpose| body.iter().find(|b| b["purpose"] == purpose);
-        let tag = of("tagging")?["value"].as_str()?;
         let quote = &a["target"]["selector"];
+        let label = match of("tagging") {
+            Some(tag) => Label::ALL.into_iter().find(|l| tag["value"] == l.name())?,
+            None if quote.is_null() => Label::default(),
+            None => return None,
+        };
         let part = |name: &str| {
             let empty = || Some(String::new());
             if quote.is_null() {
@@ -123,7 +131,7 @@ pub fn read(text: &str) -> Option<Vec<Mark>> {
         Some(Mark {
             id: word(&a["id"])?,
             created: word(&a["created"])?,
-            label: Label::ALL.into_iter().find(|l| l.name() == tag)?,
+            label,
             quote: part("exact")?,
             before: part("prefix")?,
             after: part("suffix")?,
@@ -135,9 +143,11 @@ pub fn read(text: &str) -> Option<Vec<Mark>> {
 
 /// How many characters of the surroundings are kept on each side.
 const AROUND: usize = 60;
-/// Enough matching characters beside a quote to trust it, or in the quote itself.
+/// Enough matching characters beside a quote to trust it. A long quote needs fewer, but never
+/// none: the same sentence can stand in two places.
 const SURE: usize = 12;
 const LONG: usize = 50;
+const SURE_LONG: usize = 4;
 
 /// A text prepared for finding quotes. Spaces, line breaks and hyphens are ignored, because
 /// the PDF pages and the plain text of one note break their lines differently.
@@ -197,6 +207,7 @@ impl Text {
             return None;
         }
         let n = quote.len();
+        let need = if n >= LONG { SURE_LONG } else { SURE };
         let mut best: Option<(usize, usize)> = None;
         let mut tied = false;
         for i in 0..(self.solid.len() + 1).saturating_sub(n) {
@@ -215,9 +226,8 @@ impl Text {
                 right.take_while(same).count(),
             );
             // Surroundings that match to their very end are as good as they can be.
-            let all_of = |got: usize, all: &[char]| got >= SURE.min(all.len().max(1));
-            let sure = n >= LONG
-                || all_of(left, &before)
+            let all_of = |got: usize, all: &[char]| got >= need.min(all.len().max(1));
+            let sure = all_of(left, &before)
                 || all_of(right, &after)
                 || (before.is_empty() && after.is_empty());
             if !sure {
@@ -345,6 +355,17 @@ mod tests {
         // Two places with the same surroundings are not a clear match either.
         let twice = format!("{NOTE} {NOTE}");
         assert_eq!(found(&twice, &select(NOTE, "An empty display")), None);
+    }
+
+    #[test]
+    fn a_long_sentence_does_not_move_to_its_twin() {
+        let twin = "The warning must disappear when the data behind it is too old to trust.";
+        let text = format!("First part. {twin} Then the test. Second part: {twin} The end.");
+        let at = text.rfind(twin).unwrap();
+        let mark = Text::new(&text).mark(at, at + twin.len()).unwrap();
+        assert_eq!(Text::new(&text).find(&mark), Some((at, at + twin.len())));
+        let edited = format!("First part. {twin} Then the test.");
+        assert_eq!(found(&edited, &mark), None);
     }
 
     #[test]
