@@ -22,6 +22,13 @@ Other papers that support an idea are linked where they are used in [ideas.md](i
 - Figures were drawn for Dryad. When a figure plots a paper's numbers, its caption gives the page and table.
 - The authors have not reviewed or endorsed these notes. Mistakes here are ours.
 
+## Fonts in the app
+
+- [Saira](https://github.com/Omnibus-Type/Saira) by Omnibus-Type, for the interface.
+- [Source Serif 4](https://github.com/adobe-fonts/source-serif) by Adobe, for reading notes as text.
+
+Both are used under the SIL Open Font License 1.1. The licence texts are in [app/crates/web/fonts](app/crates/web/fonts).
+
 ## AI assistance
 
 Notes and figures are drafted with AI assistance and checked against the paper, including by a second model. "In my own words" sections are written only by the repo owner.

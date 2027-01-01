@@ -1,6 +1,6 @@
 # Dryad app
 
-Shows the notes in this repo as a graph. Click a node to read its note. It runs only on your laptop.
+Shows the papers and ideas in this repo as a map. Click a study note to read its PDF pages, or switch to plain text. It runs only on your laptop.
 
 ## Start it
 
@@ -17,15 +17,27 @@ Then open http://127.0.0.1:4747. Press Ctrl+C to stop.
 - Changed the app's code? Run both commands again.
 - The first build takes several minutes. Later ones are much faster.
 
-You need [Rust](https://rustup.rs) with the `wasm32-unknown-unknown` target, and [Trunk](https://trunkrs.dev).
+To see a note as pages, build its PDF once with `python tools/build_pdf.py papers/<name>.md`. Without a PDF, the note opens as text.
+
+You need [Rust](https://rustup.rs) with the `wasm32-unknown-unknown` target, and [Trunk](https://trunkrs.dev). The page view also uses `pdftoppm` and `pdftotext` from Poppler, which come with MiKTeX.
+
+## Reading a note
+
+- Arrow keys and Page Down scroll. Type a page number to jump.
+- Ctrl and the mouse wheel zoom. The double arrow fits the page to the window.
+- Text on the pages can be selected, copied and found with Ctrl+F.
+- **Links**, beside the page pictures, lists what the note connects to and why.
+- Escape closes the note.
 
 ## How it fits together
 
 | Folder | Job |
 |---|---|
-| `crates/core` | reads the Markdown, builds the graph, places the nodes, makes safe HTML |
-| `crates/server` | sends notes and figures to the browser, on this laptop only |
-| `crates/web` | the graph and reader, compiled to WebAssembly |
+| `crates/core` | reads the Markdown, builds the graph, places the nodes, makes safe HTML, finds the lines of text in a PDF |
+| `crates/server` | sends notes, figures and PDF pages to the browser, on this laptop only |
+| `crates/web` | the map and reader, compiled to WebAssembly |
+
+The sky behind the map is drawn by `crates/web/scene.py`. Run it after changing it, and it rewrites `scene.html`.
 
 ## Where the graph comes from
 
