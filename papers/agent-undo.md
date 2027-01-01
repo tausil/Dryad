@@ -45,9 +45,11 @@ This is a study note, not the paper. The figures are drawn for this note. Page n
 
 ## How it works
 
-### The trap: one edit, several meanings
+### The running example
 
-This is my own example, in the spirit of the paper's room-capacity one (p. 1). A café drink costs 50. Edit 1 raises it to 60. Edit 2 changes it to 66. Three operations explain edit 2 equally well:
+This example is mine, in the spirit of the paper's room-capacity one (p. 1). A café drink costs 50. Edit 1 raises it to 60. Edit 2 changes it to 66. Later, you ask the agent to undo edit 1 but keep edit 2. What should the price be?
+
+It depends on what edit 2 *meant*. Three operations explain it equally well:
 
 | Candidate | On 60 | On 50, after undoing edit 1 |
 |---|---|---|
@@ -57,51 +59,128 @@ This is my own example, in the spirit of the paper's room-capacity one (p. 1). A
 
 ![Three meanings explain the same edit, but undoing edit 1 pulls them apart.](figures/agent-undo/ambiguity.png)
 
-Looking harder at the finished sheet cannot help. The missing fact was never written down.
+Looking harder at the finished sheet cannot help. All three leave exactly the same sheet behind, so the missing fact was never written down.
 
-### Step 1: Keep a journal
+### The symbols
 
-For each edit the agent stores the request, the operations that fit, and the examples they were checked against. Formally (p. 2, Eq. 3):
+| Symbol | Meaning | In the café example |
+|---|---|---|
+| $s_t$ | the state after edit $t$ | $s_0 = 50$, $s_1 = 60$, $s_2 = 66$ |
+| $f_t$ | the operation behind edit $t$ | $f_2$ might be "add 6" |
+| $j$ | the edit being undone | $j = 1$ |
+| $H$ | the full history: states, requests, meanings | everything that happened |
+| $r(H)$ | the record the agent actually kept | "60 became 66" |
+| $C_t$ | operations that still fit edit $t$ | set, add, raise |
+| $W_t$ | states reachable after replaying edit $t$ | 66, 56, 55 |
+
+### What a correct undo is
+
+Undoing edit $j$ means two things: go back to the state just before it, then run every later operation in order. As a formula (p. 2, Eq. 1):
+
+$$R_j(H) = (f_T \circ \cdots \circ f_{j+1})(s_{j-1})$$
+
+Read it from right to left. Start at $s_{j-1}$, the state before the unwanted edit. Apply $f_{j+1}$, the next edit, and continue until $f_T$, the last one. The small circle means "then feed the result into".
+
+**By hand.** To undo edit 1, start at $s_0 = 50$ and apply $f_2$. If $f_2$ is "add 6", the answer is $50 + 6 = 56$. If it is "set to 66", the answer is 66. The formula is simple. The hard part is that we do not know $f_2$.
+
+### When is undo possible at all?
+
+This is the paper's main theoretical point (p. 2, Eq. 2). A record is good enough only if:
+
+$$r(H) = r(H') \implies R_j(H) \simeq R_j(H') \quad \text{for every } j \in J$$
+
+Here $J$ is the set of edits someone might want to undo. In words: **if two histories look the same in the record, undoing must give the same result in both.**
+
+**Why this must be true.** Take two cafés:
+1. In café A, edit 2 meant "add 6". The correct undo gives 56.
+2. In café B, edit 2 meant "set to 66". The correct undo gives 66.
+3. Both records say only "60 became 66".
+
+The agent sees identical information in both cafés, so it has to behave the same way in both. Whatever it answers, it is wrong in at least one. Guessing at random does not help either: if both cafés are equally likely, it is right at most half the time (p. 2). A smarter model cannot fix this. Only a better record can.
+
+**Isn't** $\simeq$ **just "equals"?** Almost. The paper uses it for equality of *observable results* (p. 2). "Set to 66" and "add 6" are different operations, so they are not equal as operations. Run on 60, their results are the same, and that is what $\simeq$ compares. An undefined result matches only another undefined result. The final comparison also treats the whole number 5 and the decimal 5.0 as the same (p. 3).
+
+### Step 1: Keep a journal of what fits
+
+For each edit the agent stores the request, the operations that could explain it, and the examples they were checked against. The ones it keeps are (p. 2, Eq. 3):
 
 $$C_t = \{ f \in F_t \mid f(x) \simeq y \text{ for every } (x,y) \in D_t \}$$
 
-In words: from all proposed operations $F_t$, keep each one that gives the right output on every known example in $D_t$.
+- $F_t$ is every operation the agent can think of.
+- $D_t$ is the list of known examples, each an input $x$ with its correct output $y$.
+- The bar means "such that". An operation stays only if it is right on *every* example.
 
-**Isn't** $\simeq$ **just "equals"?** Almost. The paper uses it for equality of *observable results* (p. 2). "Set to 66" and "add 6" are different operations, so they are not equal as operations. Run on 60, their results are the same, which is what $\simeq$ compares. An undefined result matches only another undefined result. The final comparison also treats the whole number 5 and the decimal 5.0 as the same (p. 3).
+**By hand.** With one example, 60 becomes 66, all three operations pass. Add a second example, 80 becomes 86, and test again: "set to 66" gives 66 and fails, "raise by 10%" gives 88 and fails, "add 6" gives 86 and passes. One extra example left one meaning.
 
-### Step 2: Ask a useful question
+The proposals come from two places: a fixed list of operation types, and a language model that reads the request. The wording can reveal things the sheet cannot. "Cap this at 25" mentions 25 even when the cell already holds 23 and nothing visibly changes (p. 2).
 
-Ask about an imaginary input where the candidates disagree: "If the drink cost 80, what would you enter?" The answers would be 66, 86 or 88, so one reply settles it.
+### Step 2: Ask the most useful question
 
-To choose the input $z$, the paper maximizes this score (p. 2, Eq. 4):
+The agent can ask about an imaginary input: "If the drink had cost 80, what would you enter?" To choose the input $z$, it maximizes this score (p. 2, Eq. 4):
 
 $$|M_t|^2 - \sum_v n_v(z)^2$$
 
-Here $|M_t|$ is the number of candidates on the menu, and $n_v(z)$ is how many of them predict answer $v$. A higher score means the input separates more pairs.
+$|M_t|$ is the number of candidates, and $n_v(z)$ is how many of them predict the answer $v$.
 
-- Ask about 60: all three say 66, so the score is $9 - 3^2 = 0$. Useless.
-- Ask about 80: three different answers, so the score is $9 - (1+1+1) = 6$. Best possible here.
+**Why squares?** They count pairs. With 3 candidates there are $3^2 = 9$ ordered pairs. A group of $n$ candidates that give the same answer contains $n^2$ pairs the question cannot separate. Subtract those and what remains is the number of pairs the question *can* separate.
 
-The agent skips the question if no answer could change the outcome of undoing any earlier edit (p. 2, Eq. 5).
+| Question | Predicted answers | Score |
+|---|---|---|
+| "If it cost 60?" | 66, 66, 66 | $9 - 9 = 0$, useless |
+| Two of three agree | for example A, A, B | $9 - (4 + 1) = 4$ |
+| "If it cost 80?" | 66, 86, 88 | $9 - (1+1+1) = 6$, best |
+
+**Is the question worth an interruption?** Even a question that separates the candidates may not matter. So the agent first checks what each possible answer $a$ would change (p. 2, Eq. 5):
+
+$$S_j(a) = \{ f(w) \mid w \in S_j,\ f \in M_{t,a} \}$$
+
+$S_j$ holds the states that could exist just before this edit if edit $j$ had been undone. $M_{t,a}$ holds the candidates that predict answer $a$. So $S_j(a)$ is where we could end up if the person answers $a$.
+
+- **Edit 1 changed the price.** Undoing it gives $S_1 = \{50\}$. The three answers lead to 66, 56 or 55. They differ, so ask.
+- **Edit 1 only renamed the drink.** Undoing it leaves the price at 60. Every answer leads to 66, so do not interrupt.
 
 ### Step 3: Replay every possibility
 
-To undo edit $j$, start from the state just before it. Then apply every candidate of each later edit to every state reached so far (p. 2, Eq. 6):
+Start from the state before the unwanted edit, $W_j = \{s_{j-1}\}$. For each later edit, apply every surviving candidate to every state reached so far (p. 2, Eq. 6):
 
 $$W_t = \{ f(w) \mid w \in W_{t-1},\ f \in C_t \}, \qquad t > j$$
 
-Paths that reach the same state are merged, which keeps the work down. The system gives up if a step passes 2,048 different states (p. 3).
+**By hand,** adding an edit 3 that sets the price to 70:
+1. Undo edit 1: $W_1 = \{50\}$.
+2. Replay edit 2 three ways: $W_2 = \{66, 56, 55\}$.
+3. Replay edit 3: $W_3 = \{70\}$.
+
+![Undoing edit 1 gives three possible prices. A later fixed price makes them agree again.](figures/agent-undo/replay.png)
+
+**Why use sets?** A set keeps one copy of equal states, so paths that meet are merged. Without merging, ten later edits with three candidates each would make $3^{10} = 59{,}049$ separate paths. With merging, each step costs at most the number of current states times the number of candidates (p. 2). As a safety limit, the system defers if a step goes past 2,048 different states (p. 3).
 
 ### Step 4: Commit only on agreement
 
 - **One defined result left:** commit it.
 - **Several results, or some path is undefined:** defer, or ask.
 
-Agreement can arrive late. If edit 3 sets the price to 70, all three paths end at 70 and the doubt about edit 2 no longer matters.
+In the café, stopping after edit 2 leaves three results, so the agent must ask. After edit 3 there is one, so it can commit *without ever learning what edit 2 meant*. That is the central idea of the paper.
 
-![Undoing edit 1 gives three possible prices. A later fixed price makes them agree again.](figures/agent-undo/replay.png)
+**Two ways this can go wrong (p. 3).** They pull in opposite directions:
+- **Too few candidates:** if the true meaning is missing, the rest can agree on a wrong answer.
+- **Too many candidates:** unlikely combinations that the person would never want can disagree and block a correct repair.
 
 ![The full loop, from recording an edit to committing or asking.](figures/agent-undo/loop.png)
+
+### Why one answer is sometimes not enough
+
+The paper gives a neat example with a meter bill (p. 11, Table A.5). The edits are:
+1. Change the meter reading from 12 to 16.
+2. Copy the reading to the bill, so the bill is 16.
+3. Write 13 on the bill.
+4. Add a standing charge of 2, so the final bill is 15.
+
+Now undo edit 1, so the reading is 12 again. What did edit 3 mean?
+
+- **"Set to 13":** the bill is 13, then 15 with the charge.
+- **"Cap at 13":** the bill is 12, already under the cap, then 14 with the charge.
+
+With no replies there are 17 possible outcomes. In the cap version, leaving out any one of the three replies still leaves at least three. Only all three together leave one. The value of a question depends on what else is already known.
 
 ### Try it in code
 
@@ -114,15 +193,18 @@ ops = {
     "raise 10%": lambda p: round(p * 1.1, 2),
 }
 
+# Step 1: keep operations that match every example
 def fits(ops, examples):
     return {name: f for name, f in ops.items()
             if all(f(x) == y for x, y in examples)}
 
 def undo(start, later_edits):
     states = {start}
+    # Step 3: every candidate on every state
     for candidates in later_edits:
         states = {f(s) for s in states
                   for f in candidates.values()}
+    # Step 4: commit only on agreement
     if len(states) == 1:
         return states.pop()
     return f"ask: {sorted(states)}"
@@ -139,9 +221,13 @@ print(undo(50, [edit2]))         # 56
 
 ## Results
 
+Throughout, **exact** means the repaired workbook matches the correct one completely, **wrong** means the system committed something else, and **deferred** means it declined to answer. For an undo tool, a wrong repair is worse than a deferral, because nobody is warned.
+
 ### Main test: undo in multi-edit histories
 
-Each of the 32 held-out histories has one withdrawal. Of these, 26 have a single correct answer, 2 are ambiguous and 4 make a required operation undefined (p. 3). So 26 is the most any automatic rule can get right, because the paper counts any automatic commitment on the other six as wrong (p. 9).
+**What they did.** They built 32 held-out histories and undid one edit in each. Of these, 26 have a single correct answer, 2 are ambiguous and 4 make a required operation undefined (p. 3). Any automatic commitment on those last six counts as wrong (p. 9), so 26 is the best possible score. The rules below share the same candidates and replies. They differ only in *how much must agree* before committing.
+
+**What they found** (p. 3, Table 1):
 
 | What must agree | Exact, of 32 |
 |---|---|
@@ -150,16 +236,28 @@ Each of the 32 held-out histories has one withdrawal. Of these, 26 have a single
 | One final workbook | 19 |
 | Final workbook, plus limits from the request's wording | 21 |
 
-Source: p. 3, Table 1.
+**Why each row improves on the one before:**
+- **5 to 18: different meanings, same result.** In a garden register, "the largest plot", "plot H" and "every plot of area at least nine" all picked plot H after the undo (p. 4). The first rule refuses because three operations remain. The second sees one workbook and commits.
+- **18 to 19: differences that disappear later.** A later edit overwrote the cell, like edit 3 in the café (p. 4).
+- **19 to 21: using the words.** "Revise the Fan quote to forty" fits both "set to 40" and "at least 40". The wording points to setting a value, so the other reading is dropped (p. 4).
 
-- **Most of the gain is simple.** 13 of the 14 extra repairs came from different operations giving the same workbook right after an edit. Only one needed to wait until the end of the history (p. 4).
-- **The gain is large but uncertain.** It is 43.8 percentage points, with a 95% interval of 25.0 to 62.5 (p. 4).
-- **Questions help.** Before any reply, 6 of the 26 answerable cases had one possible outcome. After 62 simulated replies, 13 more did (p. 4).
-- **Clever timing barely helped.** Across 66 withdrawals, the policy for when to ask recovered 37 workbooks. Spreading the same number of questions evenly would be expected to recover 37.1 (p. 4).
+**What it means.** Most of the benefit comes from a simple change: compare *results*, not *explanations*.
+
+**How sure is this?** The gain from 5 to 19 is 14 of 32, or 43.8 percentage points, with a 95% interval of 25.0 to 62.5 (p. 4). The interval comes from a *bootstrap*: imagine redrawing the 16 families of histories at random, with repeats allowed, work out the gain for each possible draw, and take the middle 95% (p. 11). It is wide because 16 families is a small number, but it stays well above zero.
+
+### Did asking questions help?
+
+**What they did.** They simulated a person who answers from the correct interpretation.
+
+**What they found.** Before any reply, only 6 of the 26 answerable cases had one possible outcome. After 62 replies, 13 more did (p. 4). But choosing *when* to ask made little difference: the policy recovered 37 of 66 workbooks, and spreading the same number of questions evenly would be expected to recover 37.1 (p. 4).
+
+**What it means.** Getting an example matters a great deal. In this test, clever timing did not.
 
 ### When is one predicted repair enough?
 
-Instead of demanding full agreement, an agent could pick its best guess and commit when enough candidate paths support it. The authors tested this on 96 withdrawals from an earlier set of histories, using cut-offs tuned on separate data (p. 4, Table 3). These are the results when the operation was saved at sign-off:
+**What they did.** Instead of demanding full agreement, let the agent pick its best guess and commit when enough candidate paths support it. They tested this on 96 withdrawals from an earlier set of histories, using cut-offs tuned on separate data (p. 4, Table 3).
+
+**What they found,** when the operation was saved at sign-off:
 
 | Commit when | Exact | Wrong |
 |---|---|---|
@@ -168,41 +266,63 @@ Instead of demanding full agreement, an agent could pick its best guess and comm
 | Two-thirds support the final workbook | 71 | 1 |
 | All paths support the final workbook | 70 | 0 |
 
-Accepting less than full support gained one exact repair and one wrong one. Full support is the same as final agreement (p. 4).
+**What it means.** Relaxing full agreement to two-thirds gained one exact repair and cost one wrong one. Counting how many explanations fit, the first row, is a poor guide to whether the *result* is safe. Full support is the same rule as final agreement (p. 4).
 
 ### When a real model does the edits
 
-GPT-5.4 mini carried out every edit correctly in 24 of the 32 held-out histories. The chart shows what happened when one edit was then undone in those 24 (p. 4, Table 2).
+**What they did.** So far the original edits were given. Here GPT-5.4 mini had to carry them out itself. It got every edit right in 24 of the 32 held-out histories. Then one edit was undone in those 24 (p. 4, Table 2).
 
 ![Outcomes on the 24 test histories where every original edit by the model was correct (data: p. 4, Table 2).](figures/agent-undo/results.png)
 
-Replaying the exact commands the model ran gave 5 wrong repairs, even though every original edit was right. **Doing the work correctly is not the same as remembering enough to undo it.** Counting all 32 histories, 15 had both correct edits and an exact automatic repair (p. 4).
+**What they found.** Replaying the exact commands the model had run gave 5 wrong repairs, even though every original edit was right. Requiring agreement gave none.
+
+**What it means. Doing the work correctly is not the same as remembering enough to undo it.** The model's command was one valid explanation, but not always the intended one. Counting all 32 histories, 15 had both correct edits and an exact automatic repair (p. 4), so the full chain works a little under half the time.
 
 ### New histories from other sessions
 
-The authors then used 32 new histories with 110 edits, written by model sessions that could not see the system. Other sessions proposed the candidate programs (p. 5; p. 13, Table A.9).
+**What they did.** To avoid testing on examples that suit the system, they used 32 new histories with 110 edits, written by model sessions that could not see it. Other sessions proposed the candidate programs (p. 5; p. 13, Table A.9).
 
+**What they found.**
 - Final agreement repaired 18 of the 19 cases with one correct answer, and deferred the other 14.
 - The missed case needed "Fri", but both sets of programs wrote "Friday". The right answer was never a candidate.
 - Running the first sequence that worked also got those 18, but committed in seven cases where the possible results differed. In four of those, the request needed clarification.
 
+**What it means.** The idea holds on unfamiliar histories when a language model proposes the candidates. Its weak point is still a missing candidate.
+
 ### Formulas hidden behind values
 
-A cell can show 8 because someone typed 8 or because a formula computes 8. On 920 spreadsheet transfers, recording cell *contents* gave 578 exact and 92 wrong results. Recording only changes in displayed *values* gave 541 exact and 109 wrong (p. 5, Table 4).
+**What they did.** A cell can show 8 because someone typed 8 or because a formula computes 8. If the order grows by 3 units at 16 each, the typed 8 stays 8 but the formula gives $8 + 48 = 56$ (p. 3, Figure 3). They compared two recorders on 920 spreadsheet transfers: one notices changes in displayed values, the other notices changes in cell contents.
 
-### One more example goes a long way
+**What they found** (p. 5, Table 4):
 
-- **Arithmetic problems:** 841 of 1,000 were right on every variation with no extra example, 932 after a simulated yes/no reply and 984 after a numerical reply (p. 6).
-- **Database questions:** asking about 210 selected requests fixed 68 more outputs, against 8.8 expected from spreading the same number evenly. Asking 2,306 fixed 97 (p. 6).
-- **Wrong replies hurt.** With 10% of yes/no replies flipped, asking 210 questions still helped (+40.6 outputs), but asking 1,043 left the total slightly below where it started (p. 19).
+| What the recorder notices | Exact | Wrong | No output |
+|---|---|---|---|
+| Displayed values | 541 | 109 | 270 |
+| Cell contents | 578 | 92 | 250 |
+
+**What it means.** Recording contents gave 37 more exact results and 17 fewer wrong ones. An edit can change *how* a value is produced without changing the value, and a log of visible changes misses it completely.
+
+### What one more example is worth
+
+**Checking against a second workbook.** When a record learned from one workbook also worked on a second, it was exact on a third 87.4% of the time. When it failed the second, only 9.6% (p. 14, Figure B.1). A second example is a strong test of whether the meaning was understood.
+
+**Arithmetic problems.** The system had to find the calculation behind an answer, then use it on changed numbers. With only the original answer, 841 of 1,000 problems were right on every change. One simulated yes/no reply raised that to 932, and a numerical reply to 984 (p. 6). A number rules out more wrong formulas than a yes or no.
+
+**Database questions.** Asking about 210 carefully chosen requests fixed 68 more outputs, against 8.8 expected from spreading the same number evenly. Asking all 2,306 fixed only 97 (p. 6). Here, unlike in the main test, *which* questions to ask mattered a lot.
+
+**When people answer wrongly.** With 10% of yes/no replies flipped, asking 210 questions still gained 40.6 outputs on average, but asking 1,043 ended slightly below the starting point (p. 19). Later questions are about cases that were probably right already, so a wrong reply does more harm than a right one does good (my take on why).
 
 ### Does the person want it to update?
 
-Knowing the right formula is not enough. A report might need to stay live or stay frozen at the approved number. Asking models *what should happen if the source changes* raised the number of report pairs handled correctly from 14 to 34 of 48 for GPT-5.4 mini, and from 3 to 21 for nano. When the request left the choice open, mini asked for clarification once in 48 cases and nano never did (p. 6).
+**What they did.** The right formula can still give the wrong repair. A monthly report might need to stay *live* and follow its source, or stay *frozen* at the approved number. They tested whether models can tell which one a request asks for.
+
+**What they found.** Asking models *what should happen if the source changes* raised the number of report pairs handled correctly from 14 to 34 of 48 for GPT-5.4 mini, and from 3 to 21 for nano. When the request left the choice open, mini asked for clarification once in 48 cases and nano never did (p. 6). In a separate test with 512 reports, simply *telling* the system live or frozen raised exact repairs for mini from 268 to 473 and cut wrong ones from 181 to 0 (p. 19, Table E.1).
+
+**What it means.** Permission is its own piece of information. It has to be recorded, because models rarely notice that it is missing.
 
 ### Cost
 
-Storing the candidate menus took a median of 1,363 extra bytes per history. Recovery took a median of 0.073 ms with stored menus and 9.96 ms when rebuilding them (p. 11).
+Storing the candidate lists took a median of 1,363 extra bytes per history, less than this page of text. Recovery took a median of 0.073 ms with stored lists and 9.96 ms when rebuilding them (p. 11). Cost is not a reason to skip the journal.
 
 ## How far to trust it
 
