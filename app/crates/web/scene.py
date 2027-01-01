@@ -1,4 +1,4 @@
-"""Draws scene.html, the sky behind the map: python scene.py
+"""Draws scene.html, the artwork on the front page: python scene.py
 
 Plain geometry only. Colours are CSS classes in style.css, so the same drawing works by day and night.
 Parts that move while the page loads are separate layers, which keeps the motion smooth.
@@ -112,22 +112,22 @@ add('<g clip-path="url(#globe)"><circle class="sea" cx="1262" cy="128" r="190"/>
     '<ellipse class="grid-line" cx="1262" cy="128" rx="92" ry="190"/><ellipse class="grid-line" cx="1262" cy="128" rx="156" ry="190"/></g>'
     '<circle class="rim" cx="1262" cy="128" r="190"/>')
 # Loose shapes in the air
-add('<path class="hex" d="M886 92l44 12 12 44-32 32-44-12-12-44z"/><circle class="bubble" cx="826" cy="74" r="46"/>'
-    '<circle class="bubble" cx="980" cy="196" r="15"/><circle class="bubble" cx="1016" cy="170" r="8"/>')
+add('<g transform="translate(112 0)"><path class="hex" d="M886 92l44 12 12 44-32 32-44-12-12-44z"/><circle class="bubble" cx="826" cy="74" r="46"/>'
+    '<circle class="bubble" cx="900" cy="196" r="13"/><circle class="bubble" cx="930" cy="222" r="8"/></g>')
 # Plane and its trail
 layer("plane")
-add('<g transform="translate(610 150) rotate(-7)"><path d="M-760 5H-46V9H-760Z" fill="url(#trail)"/>'
+add('<g transform="translate(610 590) rotate(-7)"><path d="M-760 5H-46V9H-760Z" fill="url(#trail)"/>'
     '<path class="jet" d="M52 7C50 2 42 0 32 0H10L-12-22H-22L-10 0H-32L-42-10H-50L-44 5C-44 11-38 14-30 14H-8L-20 34H-10L12 14H36C46 14 52 12 52 7Z"/></g>')
 
 layer("clouds")
-cloud(250, 640, 92, "cloud far")
+cloud(250, 735, 92, "cloud far")
 cloud(900, 690, 84, "cloud far")
 # Television tower
 layer("ground")
-add('<path class="steel" d="M425 196h4l3 92h-10zM410 360l8-76h18l8 76zM398 900l14-470h30l14 470z"/><circle class="steel" cx="427" cy="392" r="44"/>'
-    '<path class="band" d="M384 384h86v16h-86z"/><circle class="steel" cx="427" cy="292" r="13"/>')
-turbine(610, 452, 150)
-turbine(742, 556, 104)
+add('<g transform="translate(500 0)"><path class="steel" d="M425 196h4l3 92h-10zM410 360l8-76h18l8 76zM398 900l14-470h30l14 470z"/><circle class="steel" cx="427" cy="392" r="44"/>'
+    '<path class="band" d="M384 384h86v16h-86z"/><circle class="steel" cx="427" cy="292" r="13"/></g>')
+turbine(720, 600, 130)
+turbine(590, 690, 88)
 cloud(600, 868, 92)
 cloud(60, 850, 130)
 
@@ -137,7 +137,6 @@ face([(868, 356), (968, 318), (968, 560), (868, 560)], "wall", 3, 2, .14, .8, 2)
 face([(968, 318), (1076, 362), (1076, 560), (968, 560)], "wall side", 3, 2, .14, .8, 2)
 add('<path class="mast" d="M880 356V262M968 318V216M1064 358V268"/>')
 add('<path class="rail" d="M890 314L968 286L1050 318"/>')
-add('<text class="sign" transform="matrix(1 .407 0 1 980 312)">DRYAD</text>')
 face([(770, 568), (968, 500), (968, 1010), (770, 960)], "wall", 5, 3)
 face([(968, 500), (1470, 622), (1470, 960), (968, 1010)], "wall side", 5, 8)
 add('<path class="rail" d="M766 556L968 486L1474 610"/>')

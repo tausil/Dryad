@@ -11,6 +11,7 @@ pub const SAVE: &str = "M10 3v9M6 8.5l4 4 4-4M4 16.5h12";
 pub const FIT: &str = "M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4";
 pub const PAUSE: &str = "M7 4v12M13 4v12";
 pub const PLAY: &str = "M6 4l10 6-10 6z";
+pub const NEXT: &str = "M7 4l6 6-6 6";
 pub const CLOSE: &str = "M5 5l10 10M15 5L5 15";
 
 pub fn icon(path: &'static str) -> impl IntoView {
@@ -26,4 +27,11 @@ pub fn logo() -> impl IntoView {
             <path class="ring two" d="M14.54 13.66A7 7 0 1 1 18.35 17.9" />
         </svg>
     }
+}
+
+/// Three road-sign arrows in a row.
+pub fn chevrons() -> impl IntoView {
+    let one = "h9l9 11-9 11h-9l9-11z";
+    let all = ["M0 1", "M18 1", "M36 1"].map(|from| view! { <path d=format!("{from}{one}") /> });
+    view! { <svg class="chevrons" viewBox="0 0 54 24" aria-hidden="true">{all.collect_view()}</svg> }
 }

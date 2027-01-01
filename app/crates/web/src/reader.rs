@@ -50,6 +50,12 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
         spawn_local(async move {
             let text = match Request::get(&format!("/api/page/{id}")).send().await {
                 Ok(r) if r.ok() => r.text().await.unwrap_or_default(),
+                Ok(r) if r.status() == 404 => {
+                    // `missing` explains entries the library does not know.
+                    let known = graph.with_untracked(|g| g.nodes.iter().any(|n| n.id == id));
+                    let changed = "<p>This page is no longer there. Reload to update the library.</p>";
+                    if known { changed.into() } else { String::new() }
+                }
                 _ => "<p>This page could not be loaded. Check that the Dryad server is still running.</p>".into(),
             };
             // Ignore a slow answer if another node was opened meanwhile.
@@ -106,6 +112,13 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
             }
         })
     };
+    // An old link, or a suggestion from before the page was reloaded.
+    let missing = move || {
+        let gone = graph.with(|g| !g.nodes.is_empty()) && node().is_none();
+        gone.then(|| view! {
+            <article><h1>"Nothing is stored under this link"</h1><p>"The entry was renamed or removed, or it was a suggestion that was not kept. Close this to see the library."</p></article>
+        })
+    };
     let file = move || format!("/pdf/{}", chosen.get());
     view! {
         <aside class="reader" tabindex="-1" node_ref=pane aria-label="Reader">
@@ -124,7 +137,7 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
                         <a class="tool" href=file target="_blank" aria-label="Open the PDF in a new tab to print it" title="Open the PDF in a new tab to print it">{icon(icons::PRINT)}</a>
                         <a class="tool" href=file download aria-label="Download the PDF" title="Download the PDF">{icon(icons::SAVE)}</a>
                     </Show>
-                    <button class="tool" aria-label="Close" title="Close" on:click=move |_| open("")>{icon(icons::CLOSE)}</button>
+                    <button class="tool" aria-label="Close" title="Close" on:click=move |_| open("map")>{icon(icons::CLOSE)}</button>
                 </span>
             </div>
             <Show when=move || waiting.get()><p class="wait" role="status">"Opening the pages"</p></Show>
@@ -133,6 +146,7 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
                 <div class="text">
                     {linked}
                     {unread}
+                    {missing}
                     <Show when=move || !html.get().is_empty()><article inner_html=html></article></Show>
                 </div>
             </Show>
@@ -152,7 +166,7 @@ fn links(g: &Graph, id: &str, search: Option<AnyView>) -> Option<AnyView> {
         .filter(|e| e.from == id || e.to == id)
         .map(|e| {
             let other = if e.from == id { &e.to } else { &e.from };
-            view! { <li><a href=format!("#{other}")>{title(other)}</a><span>{e.why.clone()}</span></li> }
+            view! { <li><a class="row" href=format!("#{other}")><span>{title(other)}</span>{icon(icons::NEXT)}</a><p>{e.why.clone()}</p></li> }
         })
         .collect();
     if items.is_empty() && search.is_none() {

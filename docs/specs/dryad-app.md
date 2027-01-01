@@ -38,17 +38,17 @@ Consequence of B: we write the graph view and highlighter ourselves, and keep ea
 
 ## What it looks like
 
-The page is a travel poster: a blue sky with a globe, clouds, wind turbines and a library, inside a white frame. Nothing in the picture carries information, so it can be changed freely.
+The artwork and the work are kept apart. The front page is a poster, and the library has no scenery behind the text.
 
-- **Signpost:** each topic is a road sign. Choosing one fades the rest of the map.
-- **Map:** a blue sign with a page is a paper with a note, a white one is a paper to read, and a green block is an idea to build. A pale sign with a plus is a suggested paper. The key in the bottom left counts them.
+- **Front page:** a blue sky with a globe, clouds, wind turbines and a library building, inside a white frame. Each road sign opens the library at that topic. The picture carries no information, so it can be changed freely.
+- **Library:** a blue panel of topics, an index of every entry, and the map, all visible together.
+- **Index:** each row turns into a road sign when pointed at, and the map lights up the same entry. It also serves keyboard and screen-reader users.
+- **Map:** a blue sign with a page is a paper with a note, a white one is a paper to read, and a green block is an idea to build. A pale sign with a plus is a suggested paper. The index headings show the same symbols.
 - **Study note:** opens as a PDF viewer with page pictures, page number, zoom, print and download. A switch shows the same note as text, with the quiz and equations.
-- **Idea:** opens beside the map, so its connections stay visible.
-- **Motion:** the plane, clouds and turbines move slowly. They stop while a note is open, when paused, and for people who ask their system for less motion.
+- **Idea:** opens in place of the index, so the map stays visible beside it.
+- **Motion:** the plane, clouds and turbines move slowly on the front page only. They stop when paused, and for people who ask their system for less motion.
 
-- Hovering a line shows the reason for the connection.
-- Selecting a node fades everything not connected to it.
-- A list view offers the same content for keyboard and screen-reader use.
+Hovering a line on the map shows the reason for the connection. Selecting a node fades everything not connected to it.
 
 ## Architecture
 

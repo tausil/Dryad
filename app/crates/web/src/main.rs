@@ -37,6 +37,11 @@ fn hash() -> String {
         .to_string()
 }
 
+/// The address holds nothing for the front page, `map` for the library, or the open entry.
+fn is_entry(id: &str) -> bool {
+    !id.is_empty() && id != "map"
+}
+
 pub fn open(id: &str) {
     let _ = window().location().set_hash(id);
 }
@@ -52,11 +57,13 @@ fn App() -> impl IntoView {
     let scene = StoredValue::new_local(Scene::new(Graph::default()));
     let error = RwSignal::new(String::new());
     let chosen = RwSignal::new(hash());
-    let (search, topic, as_list) = (
+    let (search, topic, hint) = (
         RwSignal::new(String::new()),
         RwSignal::new(String::new()),
-        RwSignal::new(false),
+        RwSignal::new(String::new()),
     );
+    let home = Memo::new(move |_| chosen.with(String::is_empty));
+    let reading = Memo::new(move |_| chosen.with(|c| is_entry(c)));
     let (refit, calm, origin) = (
         RwSignal::new(()),
         RwSignal::new(storage().and_then(|s| s.get_item("calm").ok()?).is_some()),
@@ -65,6 +72,7 @@ fn App() -> impl IntoView {
     Effect::new(move || {
         if let Some(body) = document().body() {
             let _ = body.class_list().toggle_with_force("calm", calm.get());
+            let _ = body.class_list().toggle_with_force("home", home.get());
         }
         if let Some(s) = storage() {
             let _ = if calm.get() {
@@ -77,23 +85,28 @@ fn App() -> impl IntoView {
     // Where the keyboard was before a note opened, so closing it can go back there.
     let came_from = StoredValue::new_local(None::<HtmlElement>);
     window_event_listener(ev::hashchange, move |_| {
-        let (was_open, id) = (!chosen.get_untracked().is_empty(), hash());
-        if !was_open && !id.is_empty() {
+        let (was_open, id) = (reading.get_untracked(), hash());
+        if !was_open && is_entry(&id) {
             let active = document().active_element();
             came_from.set_value(active.and_then(|e| e.dyn_into().ok()));
         }
-        let closing = was_open && id.is_empty();
+        let closing = was_open && !is_entry(&id);
         // A note opened from the map grows out of its symbol.
-        let from = (!as_list.get_untracked()).then(|| scene.with_value(|s| s.place(&id)));
-        origin.set(from.flatten());
+        let map = document().query_selector(".map").ok().flatten();
+        let map: Option<HtmlElement> = map.and_then(|e| e.dyn_into().ok());
+        let at = scene.with_value(|s| s.place(&id));
+        origin.set(
+            at.zip(map)
+                .map(|((x, y), m)| (x + m.offset_left() as f64, y + m.offset_top() as f64)),
+        );
         chosen.set(id);
         if closing && let Some(e) = came_from.get_value() {
             let _ = e.focus();
         }
     });
     window_event_listener(ev::keydown, move |e| {
-        if e.key() == "Escape" {
-            open("");
+        if e.key() == "Escape" && reading.get_untracked() {
+            open("map");
         }
     });
     spawn_local(async move {
@@ -136,50 +149,79 @@ fn App() -> impl IntoView {
         });
         document().set_title(&name.unwrap_or_else(|| "DRYAD".into()));
     });
+    // Choosing a topic always leads to the library, from the front page or from a note.
+    let go = move |value: &str| {
+        topic.set(value.to_string());
+        open("map");
+    };
+    let count = move |t: &str| graph.with(|g| matches(g, "", t).into_iter().filter(|m| *m).count());
+    // On the front page a sign only leads somewhere. In the library it also shows what is chosen.
     let sign = move |value: String, text: String| {
-        let on = value.clone();
+        let (on, t) = (value.clone(), value.clone());
         view! {
-            <button aria-pressed=move || (topic.get() == on).to_string() on:click=move |_| topic.set(value.clone())>
-                <span><span>{text}</span></span>
+            <button aria-pressed=move || (!home.get()).then(|| (topic.get() == on).to_string()) on:click=move |_| go(&value)>
+                <span>{text}</span><b>{move || count(&t)}</b>
             </button>
         }
     };
-    view! {
-        <header>
-            <div class="brand">
-                <h1>{icons::logo()}"DRYAD"</h1>
-                <p>"Digital Repository for Yoked Annotations and Documents"</p>
-            </div>
-            <input type="search" placeholder="Search titles" aria-label="Search titles" bind:value=search />
-        </header>
-        <main class:open=move || !chosen.get().is_empty() class:wide=move || chosen.get().starts_with("papers/") class:grow=move || origin.get().is_some() style:--x=move || format!("{:.0}px", origin.get().unwrap_or_default().0) style:--y=move || format!("{:.0}px", origin.get().unwrap_or_default().1)>
-            <div class="signpost" role="group" aria-labelledby="way">
-                <h2 id="way">"Choose a direction"</h2>
-                <div class="signs">
-                    {sign(String::new(), "All topics".into())}
-                    {move || topics().into_iter().map(|t| sign(t.clone(), t)).collect_view()}
+    let signs = move || {
+        view! {
+            {sign(String::new(), "All topics".into())}
+            {move || topics().into_iter().map(|t| sign(t.clone(), t)).collect_view()}
+        }
+    };
+    let sky = move || {
+        if calm.get() {
+            "Move the sky"
+        } else {
+            "Pause the sky"
+        }
+    };
+    let front = move || {
+        view! {
+            <main class="front">
+                <h1>"DRYAD"</h1>
+                <p class="meaning"><b>"D"</b>"igital "<b>"R"</b>"epository for "<br /><b>"Y"</b>"oked "<b>"A"</b>"nnotations and "<b>"D"</b>"ocuments"</p>
+                <div class="signpost" role="group" aria-labelledby="way">
+                    <h2 id="way">"Choose a direction"</h2>
+                    <div class="signs">{signs()}</div>
                 </div>
-            </div>
-            <section class="map" aria-label="Library">
-                <Show when=move || !error.get().is_empty()><p class="message" role="alert">{error}</p></Show>
-                <Show when=move || as_list.get() fallback=move || view! { <Map scene graph chosen search topic refit /> }>
-                    <List graph search topic />
-                </Show>
-            </section>
-            <div class="corner">
-                <button class="tool sky" aria-pressed=move || calm.get().to_string() aria-label="Pause the moving sky" title="Pause the moving sky" on:click=move |_| calm.update(|c| *c = !*c)>
-                    {move || if calm.get() { icons::icon(icons::PLAY) } else { icons::icon(icons::PAUSE) }}
-                </button>
-                <Show when=move || !as_list.get()>
+                <p class="motto">"Discover · Read · Yoke · Annotate · Develop"</p>
+                <div class="corner">
+                    <button class="tool sky" aria-label=sky title=sky on:click=move |_| calm.update(|c| *c = !*c)>
+                        {move || if calm.get() { icons::icon(icons::PLAY) } else { icons::icon(icons::PAUSE) }}
+                    </button>
+                    <button class="enter" on:click=move |_| go("")>"Open the library"{icons::chevrons()}</button>
+                </div>
+            </main>
+        }
+    };
+    let library = move || {
+        view! {
+            <header class="rail">
+                <a class="brand" href="#" aria-label="DRYAD, front page">{icons::logo()}<span>"DRYAD"</span></a>
+                <nav class="topics" aria-label="Topics">{signs()}</nav>
+                <svg class="rings" viewBox="0 0 240 190" aria-hidden="true">
+                    <path d="M96 84l34-22M176 92l8 30M150 148l-34 8" />
+                    <circle cx="60" cy="104" r="42" /><circle cx="60" cy="104" r="30" />
+                    <circle cx="166" cy="50" r="42" /><circle cx="166" cy="50" r="28" />
+                    <circle cx="176" cy="146" r="26" /><circle cx="176" cy="146" r="16" />
+                    <circle cx="103" cy="160" r="13" /><circle cx="103" cy="160" r="6" />
+                </svg>
+            </header>
+            <main class="sheets" class:open=reading class:wide=move || chosen.get().starts_with("papers/") class:grow=move || origin.get().is_some() style:--x=move || format!("{:.0}px", origin.get().unwrap_or_default().0) style:--y=move || format!("{:.0}px", origin.get().unwrap_or_default().1)>
+                <Index graph search topic hint />
+                <section class="map" aria-label="Map">
+                    <Map scene graph chosen search topic hint refit />
                     <button class="tool" aria-label="Fit map" title="Fit map" on:click=move |_| refit.notify()>{icons::icon(icons::FIT)}</button>
-                </Show>
-                <button class="main" on:click=move |_| as_list.update(|l| *l = !*l)>
-                    {move || if as_list.get() { "Show map" } else { "Show list" }}
-                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h6l7 7-7 7H3l7-7z" /></svg>
-                </button>
-            </div>
-            <Show when=move || !chosen.get().is_empty()><Reader graph chosen /></Show>
-        </main>
+                </section>
+                <Show when=move || reading.get()><Reader graph chosen /></Show>
+            </main>
+        }
+    };
+    view! {
+        <Show when=move || !error.get().is_empty()><p class="message" role="alert">{error}</p></Show>
+        <Show when=move || home.get() fallback=library>{front()}</Show>
     }
 }
 
@@ -193,37 +235,64 @@ fn kind_name(k: Kind) -> &'static str {
     }
 }
 
+/// Everything in the library that fits the topic and the search, as road signs to each entry.
 #[component]
-fn List(
+fn Index(
     graph: RwSignal<Graph>,
     search: RwSignal<String>,
     topic: RwSignal<String>,
+    hint: RwSignal<String>,
 ) -> impl IntoView {
-    let group = move |(kind, name): (Kind, &'static str)| {
+    let row = move |g: &Graph, n: &Node| {
+        let about = if n.topic.is_empty() {
+            match g.edges.iter().filter(|e| e.from == n.id).count() {
+                1 => "From 1 paper".into(),
+                papers => format!("From {papers} papers"),
+            }
+        } else {
+            n.topic.clone()
+        };
+        let (id, title) = (n.id.clone(), n.title.clone());
+        let (point, focus) = (id.clone(), id.clone());
+        view! {
+            <li><a class="row" href=format!("#{id}")
+                on:mouseenter=move |_| hint.set(point.clone()) on:mouseleave=move |_| hint.set(String::new())
+                on:focus=move |_| hint.set(focus.clone()) on:blur=move |_| hint.set(String::new())>
+                {map::mark(n.kind)}<span>{title}<small>{about}</small></span>{icons::icon(icons::NEXT)}
+            </a></li>
+        }
+    };
+    let groups = move || {
         let g = graph.get();
         let show = matches(&g, &search.get(), &topic.get());
-        let found: Vec<Node> = g
-            .nodes
-            .into_iter()
-            .zip(show)
-            .filter(|(n, s)| *s && n.kind == kind)
-            .map(|(n, _)| n)
-            .collect();
-        (!found.is_empty()).then(|| {
-            view! {
-                <h2>{map::mark(kind)}{name}</h2>
-                <ul>{found.into_iter().map(|n| view! { <li><a href=format!("#{}", n.id)>{n.title}</a></li> }).collect_view()}</ul>
-            }
-        })
+        map::KINDS
+            .map(|(kind, name)| {
+                let fits = |(n, s): &(&Node, &bool)| **s && n.kind == kind;
+                let found: Vec<&Node> = (g.nodes.iter().zip(&show))
+                    .filter(fits)
+                    .map(|(n, _)| n)
+                    .collect();
+                (!found.is_empty()).then(|| {
+                    let rows = found.iter().map(|n| row(&g, n)).collect_view();
+                    view! { <h2>{name}<b>{found.len()}</b></h2><ul>{rows}</ul> }
+                })
+            })
+            .collect_view()
     };
     let none = move || {
         let found = graph.with(|g| matches(g, &search.get(), &topic.get()).contains(&true));
         (!found).then(|| view! { <p>"Nothing matches. Clear the search or choose All topics."</p> })
     };
+    let heading = move || {
+        let t = topic.get();
+        if t.is_empty() { "Library".into() } else { t }
+    };
     view! {
-        <div class="list">
-            {move || map::KINDS.map(group).collect_view()}
+        <section class="index" aria-labelledby="shelf">
+            <h1 id="shelf">{heading}</h1>
+            <input type="search" placeholder="Search titles" aria-label="Search titles" bind:value=search />
+            {groups}
             <div role="status">{none}</div>
-        </div>
+        </section>
     }
 }
