@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "To cite the research, cite the original papers in references.bib. To cite these notes, use this entry."
+title: "DRYAD: Digital Repository for Yoked Annotations and Documents"
+type: dataset
+authors:
+  - alias: tausil
+repository-code: "https://github.com/tausil/Dryad"
+license: CC-BY-SA-4.0
+date-released: 2027-01-01

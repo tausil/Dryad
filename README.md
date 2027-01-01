@@ -1,4 +1,8 @@
-# Dryad
+# DRYAD
+
+**Digital Repository for Yoked Annotations and Documents**
+
+*Discover · Read · Yoke · Annotate · Develop*
 
 Research papers I'm reading, with study notes. The original PDFs aren't stored here; each title links to its arXiv page.
 
@@ -26,3 +30,9 @@ Things I could build from them: [ideas.md](ideas.md)
 
 - [A Field-Validated Framework Integrating Digital Twins and Augmented Reality for Pedestrian Blind-Spot Safety Assistance](https://arxiv.org/abs/2612.46748)
   Tao Yu, Kaito Morita, Kei Sakaguchi, Firooz B. Saghezchi, Haris Gacanin (2026)
+
+## Using this repo
+
+- **Licences:** notes are CC BY-SA 4.0 and code is MIT. See [LICENSES.md](LICENSES.md).
+- **Credit:** the research belongs to its authors. See [ATTRIBUTION.md](ATTRIBUTION.md) and [references.bib](references.bib).
+- **Corrections and suggestions:** see [CONTRIBUTING.md](CONTRIBUTING.md).
