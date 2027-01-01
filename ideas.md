@@ -44,7 +44,7 @@ Status is `idea`, `chosen`, `building` or `done`. A "gap" means a paper says it 
   - [Detecting Misuse of Security APIs](https://arxiv.org/abs/2306.08869) (Part). The review calls language models under-explored for this problem (section 8.2.2, p. 30) and lists weak support for repair as an open issue (section 8.3.3).
   - [An Investigation into Misuse of Java Security APIs](https://arxiv.org/abs/2404.03823) (Abstract). About 70% of ChatGPT's code samples for 48 tasks misused a security API.
   - [CIPHER](https://arxiv.org/abs/2602.01438) (Abstract). Asking for secure code reduced some problems but did not reliably remove them.
-  - [What Must an Agent Remember to Undo Its Work?](papers/agent-undo.md) (Read). Supplies the replay method, which was tested on workbooks, not code.
+  - [What Must an Agent Remember to Undo Its Work?](papers/agent-undo.md) (Read). Supplies the replay method. Undo across several edits was tested only on workbooks. Its Python and SQL tests carried a single operation over to new data (pp. 5-6).
 - **Method:** create short coding histories with one planted misuse. Compare three repairs: ask the model to fix it, restore the old version, and replay the later edits.
 - **Measure:** misuse removed, tests still passing, and later work kept.
 - **Smallest version:** Python only, one library, three kinds of misuse, 20 histories.

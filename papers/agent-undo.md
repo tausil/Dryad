@@ -4,13 +4,15 @@
 
 | Item | Value |
 |---|---|
+| Title | What Must an Agent Remember to Undo Its Work? |
 | Authors | Tianyi Huang, Christopher Gao, Suri Li, Derek Li, Jason Li |
+| Year | 2026 |
 | Link | [arXiv 2612.48887](https://arxiv.org/abs/2612.48887) |
 | Version read | v1, 30 December 2026, all 19 pages |
 | Peer review | Not stated; read as a preprint |
 | Topic | AI agents, memory, selective undo |
 | Status | `reading` |
-| Licence | The paper is CC BY-SA 4.0, and so is this note |
+| Licence | CC BY-SA 4.0 for the paper (shown on its arXiv page) and for this note |
 
 This is a study note, not the paper. The figures are drawn for this note. Page numbers refer to the arXiv PDF.
 
@@ -20,17 +22,20 @@ This is a study note, not the paper. The figures are drawn for this note. Page n
 
 **Idea.** For each edit, the agent keeps every operation that fits what happened, not just its best guess. To undo, it replays all the combinations. If they all end in the same workbook, it commits. If not, it holds back or asks.
 
-**Result.** On 32 unseen test histories, this rule made 19 exact repairs. Demanding one certain explanation per edit made only 5 (p. 3, Table 1). Neither rule made a wrong repair in that test (p. 10, Table A.1; p. 3).
+**Result.** On 32 unseen test histories, this rule made 19 exact repairs. Demanding one certain explanation per edit made only 5 (p. 3, Table 1). Neither rule made a wrong repair in that test (p. 3, Table 1; p. 10, Table A.1, "Add request candidates" rows).
 
 **The lesson.** You do not need to know exactly what someone meant. You need to know whether the difference still matters.
 
 ## Background
 
 - **Agent:** a program that uses a language model to take actions, such as editing a spreadsheet.
+- **Workbook:** a spreadsheet file, with its rows, columns and values.
+- **Formula:** a cell instruction that calculates a value from other cells, so it updates when they change.
 - **State:** everything in the workbook at one moment. The paper writes the states as $s_0, \dots, s_T$.
 - **Operation:** an action that turns one state into the next, such as "add 6" or "set to 66".
 - **Ordinary undo:** go back to an old version and lose everything after it.
 - **Selective undo:** remove one earlier edit and keep the later ones by replaying them.
+- **Replay:** run a later edit again, this time on a different starting state.
 - **Deterministic:** the same input always gives the same output. The method assumes this.
 - **Undefined, written** $\bot$**:** the operation cannot run, for example copying a row that no longer exists.
 - **Candidate:** an operation that could explain an edit. Keeping all the candidates that fit the examples is an older idea from programming by demonstration (p. 1).
@@ -136,7 +141,7 @@ print(undo(50, [edit2]))         # 56
 
 ### Main test: undo in multi-edit histories
 
-Each of the 32 held-out histories has one withdrawal. Of these, 26 have a single correct answer, 2 are ambiguous and 4 make a required operation undefined (p. 3). So 26 is the most any automatic rule could get right.
+Each of the 32 held-out histories has one withdrawal. Of these, 26 have a single correct answer, 2 are ambiguous and 4 make a required operation undefined (p. 3). So 26 is the most any automatic rule can get right, because the paper counts any automatic commitment on the other six as wrong (p. 9).
 
 | What must agree | Exact, of 32 |
 |---|---|
@@ -152,6 +157,19 @@ Source: p. 3, Table 1.
 - **Questions help.** Before any reply, 6 of the 26 answerable cases had one possible outcome. After 62 simulated replies, 13 more did (p. 4).
 - **Clever timing barely helped.** Across 66 withdrawals, the policy for when to ask recovered 37 workbooks. Spreading the same number of questions evenly would be expected to recover 37.1 (p. 4).
 
+### When is one predicted repair enough?
+
+Instead of demanding full agreement, an agent could pick its best guess and commit when enough candidate paths support it. The authors tested this on 96 withdrawals from an earlier set of histories, using cut-offs tuned on separate data (p. 4, Table 3). These are the results when the operation was saved at sign-off:
+
+| Commit when | Exact | Wrong |
+|---|---|---|
+| Few operations fit each edit | 69 | 6 |
+| Two-thirds support each next step | 70 | 1 |
+| Two-thirds support the final workbook | 71 | 1 |
+| All paths support the final workbook | 70 | 0 |
+
+Accepting less than full support gained one exact repair and one wrong one. Full support is the same as final agreement (p. 4).
+
 ### When a real model does the edits
 
 GPT-5.4 mini carried out every edit correctly in 24 of the 32 held-out histories. The chart shows what happened when one edit was then undone in those 24 (p. 4, Table 2).
@@ -159,6 +177,14 @@ GPT-5.4 mini carried out every edit correctly in 24 of the 32 held-out histories
 ![Outcomes on the 24 test histories where every original edit by the model was correct (data: p. 4, Table 2).](figures/agent-undo/results.png)
 
 Replaying the exact commands the model ran gave 5 wrong repairs, even though every original edit was right. **Doing the work correctly is not the same as remembering enough to undo it.** Counting all 32 histories, 15 had both correct edits and an exact automatic repair (p. 4).
+
+### New histories from other sessions
+
+The authors then used 32 new histories with 110 edits, written by model sessions that could not see the system. Other sessions proposed the candidate programs (p. 5; p. 13, Table A.9).
+
+- Final agreement repaired 18 of the 19 cases with one correct answer, and deferred the other 14.
+- The missed case needed "Fri", but both sets of programs wrote "Friday". The right answer was never a candidate.
+- Running the first sequence that worked also got those 18, but committed in seven cases where the possible results differed. In four of those, the request needed clarification.
 
 ### Formulas hidden behind values
 
@@ -187,6 +213,7 @@ Storing the candidate menus took a median of 1,363 extra bytes per history. Reco
 
 **What I would add (my take)**
 - **The missing-candidate risk is serious.** On 16 histories written without knowledge of the system's operation list, the built-in version made 1 exact repair and 8 wrong ones (p. 13, Table A.8). Programs proposed by a language model did far better, with 14 exact and 0 or 1 wrong. "Zero wrong" in the main test depends on having the right candidates.
+- **A short list can hide the answer.** With at most 18 candidates per edit, the system missed one of the 26 correct answers and made 1 wrong repair. Lifting the limit alone did not help. Adding candidates from the request's wording did, giving 0 wrong (pp. 9-10, Table A.1).
 - **The main test is small.** It has 32 histories from 16 families, which is why the interval is so wide.
 - **The 21 is weaker evidence than the 19.** The wording checks were frozen before rescoring, but overall results and some worked examples from those 32 histories were already known (p. 9).
 - **The spreadsheet test was not fully fresh.** Earlier policies had already been scored on the same instructions (p. 5).
