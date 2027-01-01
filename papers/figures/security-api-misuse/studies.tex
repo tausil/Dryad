@@ -1,0 +1,9 @@
+\begin{tikzpicture}[fig,x=.17cm]
+\foreach \n/\v [count=\i from 0] in {Cryptography/43,SSL and TLS/26,OAuth/9,Fingerprint/1,Spring Security/1,SafetyNet Attestation/1}{
+ \begin{scope}[yshift=-\i*.62cm]
+  \node[line,anchor=east] at (-.6,0) {\n};
+  \fill[blue] (0,-.19) rectangle (\v,.19);
+  \node[line,anchor=west,font=\figfont\footnotesize\bfseries] at (\v+.4,0) {\v};
+ \end{scope}}
+\node[sub,anchor=west] at (-.6,-3.75) {Number of studies. 12 cover both of the top two.};
+\end{tikzpicture}

@@ -1,0 +1,17 @@
+\begin{tikzpicture}[fig,s/.style={box,text width=2.1cm,minimum height=1.05cm,align=flush center}]
+\fill[panel,rounded corners=5pt] (-1.5,1.35) rectangle (10.1,-.8);
+\fill[panel,rounded corners=5pt] (-1.5,-1.15) rectangle (10.1,-3.3);
+\node[head,anchor=west] at (-1.3,1.02) {Name check done};
+\node[head,anchor=west] at (-1.3,-1.48) {Name check skipped};
+\node[s] (a) at (0,0) {Café app};
+\node[s,draw=orange,line width=1.3pt] (i) at (4.3,0) {Impostor};
+\node[s] (r) at (8.6,0) {Real server};
+\draw[flow,<-] (a.east)--node[sub,above]{wrong name}(i.west);
+\node[sub] at (2.15,-.3) {app stops};
+\node[sub] at (6.45,0) {never reached};
+\node[s] (b) at (0,-2.5) {Café app};
+\node[s,draw=orange,line width=1.3pt] (j) at (4.3,-2.5) {Impostor reads it all};
+\node[s] (q) at (8.6,-2.5) {Real server};
+\draw[flow,<->] (b.east)--node[sub,above]{order, card}(j.west);
+\draw[flow,<->] (j.east)--node[sub,above]{passed on}(q.west);
+\end{tikzpicture}

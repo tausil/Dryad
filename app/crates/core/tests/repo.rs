@@ -8,10 +8,15 @@ use std::{fs, path::Path};
 
 fn repo() -> Files {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    ["README.md", "ideas.md", "papers/agent-undo.md"]
-        .iter()
-        .map(|p| (p.to_string(), fs::read_to_string(root.join(p)).unwrap()))
-        .collect()
+    [
+        "README.md",
+        "ideas.md",
+        "papers/agent-undo.md",
+        "papers/security-api-misuse.md",
+    ]
+    .iter()
+    .map(|p| (p.to_string(), fs::read_to_string(root.join(p)).unwrap()))
+    .collect()
 }
 fn files(list: &[(&str, &str)]) -> Files {
     list.iter()
@@ -25,7 +30,7 @@ fn shows_every_paper_and_idea() {
     let count = |k| g.nodes.iter().filter(|n| n.kind == k).count();
     assert_eq!(
         (count(Kind::Paper), count(Kind::Unread), count(Kind::Idea)),
-        (1, 4, 5)
+        (2, 3, 5)
     );
     let undo = g
         .nodes
@@ -204,4 +209,20 @@ fn links_work_or_become_plain_text() {
         "## A\n\n- [P](https://x.org/a_(b)) and more\n",
     )]));
     assert_eq!(g.nodes[0].url, "https://x.org/a_(b)");
+}
+
+#[test]
+fn security_note_renders_completely() {
+    let h = render::html(&repo()["papers/security-api-misuse.md"], "papers");
+    let count = |s: &str| h.matches(s).count();
+    assert_eq!(
+        (
+            count("<img"),
+            count("display=\"block\""),
+            count("<details>")
+        ),
+        (4, 6, 7)
+    );
+    assert!(!h.contains("$") && !h.contains("merror"));
+    assert!(h.contains("href=\"#papers/agent-undo\""));
 }

@@ -41,7 +41,7 @@ Status is `idea`, `chosen`, `building` or `done`. A "gap" means a paper says it 
 - **Question:** when an AI agent's early security mistake is withdrawn, can its later work be kept without bringing the mistake back?
 - **Why it matters:** one bad choice, such as a weak encryption setting, can spread into the code written after it.
 - **Backed by:**
-  - [Detecting Misuse of Security APIs](https://arxiv.org/abs/2306.08869) (Part). The review calls language models under-explored for this problem (section 8.2.2, p. 30) and lists weak support for repair as an open issue (section 8.3.3).
+  - [Detecting Misuse of Security APIs](papers/security-api-misuse.md) (Read). Only 4 of 69 reviewed studies generate a fix suited to the program (p. 21), and weak support for repair is listed as an open issue (p. 32). It also calls language models under-explored here (p. 30). Its search ended in November 2022 (p. 5), so newer work must be checked.
   - [An Investigation into Misuse of Java Security APIs](https://arxiv.org/abs/2404.03823) (Abstract). About 70% of ChatGPT's code samples for 48 tasks misused a security API.
   - [CIPHER](https://arxiv.org/abs/2602.01438) (Abstract). Asking for secure code reduced some problems but did not reliably remove them.
   - [What Must an Agent Remember to Undo Its Work?](papers/agent-undo.md) (Read). Supplies the replay method. Undo across several edits was tested only on workbooks. Its Python and SQL tests carried a single operation over to new data (pp. 5-6).
