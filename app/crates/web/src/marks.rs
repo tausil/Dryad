@@ -29,6 +29,9 @@ struct Book {
     /// Changed in another tab too, with the version saved there. Left alone until the person
     /// picks one.
     held: RefCell<Vec<(String, Other)>>,
+    /// The panel showing this page last. A save reports there, even one begun before the page
+    /// was closed and opened again.
+    desk: Cell<Option<Desk>>,
 }
 
 thread_local! {
@@ -198,6 +201,7 @@ impl Desk {
                 ..Default::default()
             })
         });
+        book.desk.set(Some(self));
         self.book.set_value(book.clone());
         self.marks.set(vec![]);
         self.words.set(None);
@@ -211,6 +215,7 @@ impl Desk {
             return;
         }
         if again {
+            self.save.set(Save::Saving);
             self.marks.set(book.now.borrow().clone());
             self.words.set(book.words.borrow().clone());
             self.ready.set(true);
@@ -285,11 +290,7 @@ impl Desk {
     /// Save every difference, one at a time. A failure keeps the text and is shown.
     fn sync(self, book: Rc<Book>) {
         if book.busy.get() {
-            // The save under way takes this change too. Look again when it is over.
-            if self.shows(&book) {
-                self.later(book);
-            }
-            return;
+            return; // the save under way takes this change too
         }
         if book.next().is_none() && book.new_words().is_none() {
             // Typed and taken back, or waiting for a choice: there is nothing to send.
@@ -305,7 +306,7 @@ impl Desk {
         spawn_local(async move {
             let result = Self::send_all(&book).await;
             book.busy.set(false);
-            self.finish(&book, result);
+            book.desk.get().unwrap_or(self).finish(&book, result);
         });
     }
 
