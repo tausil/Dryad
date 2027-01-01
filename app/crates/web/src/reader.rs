@@ -50,7 +50,12 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
         spawn_local(async move {
             let text = match Request::get(&format!("/api/page/{id}")).send().await {
                 Ok(r) if r.ok() => r.text().await.unwrap_or_default(),
-                Ok(r) if r.status() == 404 => String::new(), // `missing` explains it
+                Ok(r) if r.status() == 404 => {
+                    // `missing` explains entries the library does not know.
+                    let known = graph.with_untracked(|g| g.nodes.iter().any(|n| n.id == id));
+                    let changed = "<p>This page is no longer there. Reload to update the library.</p>";
+                    if known { changed.into() } else { String::new() }
+                }
                 _ => "<p>This page could not be loaded. Check that the Dryad server is still running.</p>".into(),
             };
             // Ignore a slow answer if another node was opened meanwhile.

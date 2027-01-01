@@ -266,7 +266,9 @@ impl Scene {
                 (x - gap - w, y - h / 2.0),
             ];
             let free = places.into_iter().find(clear);
-            let Some((left, top)) = free.or((focus == Some(i)).then_some(under)) else {
+            // The chosen label is always drawn, moved up if the bottom edge would cut it.
+            let kept = (middle, under.1.min(height - 4.0 - h));
+            let Some((left, top)) = free.or((focus == Some(i)).then_some(kept)) else {
                 continue;
             };
             plates.push((left, top, w, h));
