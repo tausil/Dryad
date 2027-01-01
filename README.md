@@ -1,11 +1,14 @@
 # Dryad
 
-Research papers I'm reading. The PDFs aren't stored here; each title links to its arXiv page.
+Research papers I'm reading, with study notes. The original PDFs aren't stored here; each title links to its arXiv page.
+
+Things I could build from them: [ideas.md](ideas.md)
 
 ## Agents
 
 - [What Must an Agent Remember to Undo Its Work?](https://arxiv.org/abs/2612.48887)
   Tianyi Huang, Christopher Gao, Suri Li, Derek Li, Jason Li (2026)
+  **[Study note](papers/agent-undo.md)** · status: `reading`
 
 ## Protein design
 

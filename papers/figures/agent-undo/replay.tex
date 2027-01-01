@@ -1,0 +1,18 @@
+\begin{tikzpicture}[fig,v/.style={box,minimum width=1.15cm,minimum height=.62cm,font=\figfont\small\bfseries}]
+\foreach \x/\h/\s in {0/Undo edit 1/price returns to 50,4.1/Replay edit 2/every meaning that fits,8.2/Replay edit 3/set to 70}{
+  \node[head] at (\x,2.35) {\h}; \node[sub] at (\x,1.97) {\s};}
+\node[v] (a) at (0,0) {50};
+\node[v,draw=blue] (b) at (4.1,1.15) {66};
+\node[v,draw=orange] (c) at (4.1,0) {56};
+\node[v,draw=aqua] (d) at (4.1,-1.15) {55};
+\node[v,draw=ink] (e) at (8.2,0) {70};
+\begin{scope}[line width=1.1pt,->]
+\draw[blue] (a.east)--node[tag,pos=.5]{set to 66}(b.west);
+\draw[orange] (a.east)--node[tag,pos=.5]{add 6}(c.west);
+\draw[aqua] (a.east)--node[tag,pos=.5]{raise by 10\%}(d.west);
+\draw[blue] (b.east)--(e.west);\draw[orange] (c.east)--(e.west);\draw[aqua] (d.east)--(e.west);
+\end{scope}
+\draw[rule,line width=.8pt] (2.7,-1.85)--(5.5,-1.85) (6.8,-1.85)--(9.6,-1.85);
+\node[head] at (4.1,-2.2) {3 results}; \node[sub] at (4.1,-2.58) {stop here: ask or defer};
+\node[head] at (8.2,-2.2) {1 result}; \node[sub] at (8.2,-2.58) {stop here: safe to commit};
+\end{tikzpicture}

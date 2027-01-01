@@ -1,0 +1,17 @@
+\begin{tikzpicture}[fig,s/.style={box,text width=2.35cm,minimum height=1.05cm,align=flush center}]
+\fill[panel,rounded corners=5pt] (-1.65,1.35) rectangle (8.45,-.8);
+\fill[panel,rounded corners=5pt] (-1.65,-1.15) rectangle (8.45,-5.2);
+\node[head,anchor=west] at (-1.45,1.02) {While working};
+\node[head,anchor=west] at (-1.45,-1.48) {When undoing};
+\node[s] (r) at (0,0) {Record request and change};
+\node[s] (f) at (3.4,0) {Keep every operation that fits};
+\node[s] (q) at (6.8,0) {Ask if the answer could matter};
+\node[s] (u) at (0,-2.5) {Go back to just before the edit};
+\node[s] (p) at (3.4,-2.5) {Replay every combination};
+\node[s,draw=ink] (d) at (6.8,-2.5) {Do all results agree?};
+\node[s,draw=blue,line width=1.3pt] (y) at (3.4,-4.4) {Commit the repair};
+\node[s,draw=orange,line width=1.3pt] (n) at (6.8,-4.4) {Defer or ask};
+\draw[flow] (r)--(f);\draw[flow] (f)--(q);\draw[flow] (u)--(p);\draw[flow] (p)--(d);
+\draw[flow] (d.south)--node[right,sub]{no}(n.north);
+\draw[flow,rounded corners=4pt] (d.south)++(-.7,0)--++(0,-.4)-|node[sub,pos=.25,above]{yes}(y.north);
+\end{tikzpicture}

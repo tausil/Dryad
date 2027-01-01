@@ -1,0 +1,16 @@
+\begin{tikzpicture}[fig,y=.36cm]
+\node[head] at (0,69.6) {What we saw};
+\node[sub] at (0,68.4) {edit 2 starts from 60};
+\node[head] at (5,69.6) {After undoing edit 1};
+\node[sub] at (5,68.4) {edit 2 starts from 50};
+\draw[rule,line width=.8pt] (0,54)--(0,67.3) (5,54)--(5,67.3);
+\draw[blue,line width=1.5pt] (0,66)--(5,66);
+\draw[orange,line width=1.5pt] (0,66)--(5,56);
+\draw[aqua,line width=1.5pt] (0,66)--(5,55);
+\fill[ink,draw=white,line width=1pt] (0,66) circle[radius=3.6pt];
+\node[left=6pt] at (0,66) {\textbf{66}};
+\foreach \v/\c/\t in {66/blue/set to 66,56/orange/add 6,55/aqua/raise by 10\%}{
+  \fill[\c,draw=white,line width=.8pt] (5,\v) circle[radius=3.2pt];
+  \node[right=6pt] at (5,\v) {\textbf{\v}\enspace\t};}
+\node[font=\figfont\scriptsize,text=soft,align=left,anchor=west] at (.25,57.2) {One observed result,\\three possible meanings};
+\end{tikzpicture}
