@@ -27,12 +27,12 @@ You need [Rust](https://rustup.rs) with the `wasm32-unknown-unknown` target, and
 - Ctrl and the mouse wheel zoom. The double arrow fits the page to the width of the window.
 - Text on the pages can be selected, copied and found with Ctrl+F.
 - **Links**, beside the page pictures, lists what the note connects to and why.
-- Escape closes the note. The logo leads back to the front page.
+- Escape closes the note. In a text box, the first press only leaves the box. The logo leads back to the front page.
 
 ## Highlighting and writing
 
 1. Select words on a page or in the text view.
-2. Choose **Important**, **Question** or **To build**. Part of a word counts as the whole word.
+2. Choose **Important**, **Question** or **To build**, or press 1, 2 or 3. Part of a word counts as the whole word.
 3. Write in the note that opens. It saves by itself, and the panel says when it has.
 
 Click a highlight to open its note. **My notes** lists everything on the page and can also hold a note on the whole page. Ideas can be marked too.
@@ -41,6 +41,7 @@ Click a highlight to open its note. **My notes** lists everything on the page an
 - **In my own words** is different. It is saved in the study note itself and becomes public when you commit it. Build the PDF again to see it on the pages.
 - **If the note is edited,** each highlight is found again by its words. One whose words changed moves to "Text not found" and keeps its note.
 - **If two tabs change the same note,** both versions are shown and you choose.
+- **If saving fails,** your text stays in Dryad and a message says so, even after you close the note. Keep the browser tab open, start the server again, and open the note to save it.
 
 ## Find connected papers
 

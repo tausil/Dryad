@@ -26,8 +26,23 @@ struct Book {
     words: RefCell<Option<String>>,
     words_disk: RefCell<String>,
     busy: Cell<bool>,
-    /// Changed in another tab too. Left alone until the person picks a version.
-    held: RefCell<Vec<String>>,
+    /// Changed in another tab too, with the version saved there. Left alone until the person
+    /// picks one.
+    held: RefCell<Vec<(String, Other)>>,
+}
+
+thread_local! {
+    /// Closed pages with something not saved yet. Opening the page again continues from here.
+    static LEFT: RefCell<Vec<Rc<Book>>> = RefCell::default();
+}
+
+/// Ask before the browser closes while a closed note still has unsaved words.
+pub fn guard() {
+    window_event_listener(ev::beforeunload, |e| {
+        if LEFT.with_borrow(|all| all.iter().any(|b| b.unsaved())) {
+            e.prevent_default();
+        }
+    });
 }
 
 /// Stands for the owner's words in `held`.
@@ -36,7 +51,7 @@ const WORDS: &str = "words";
 impl Book {
     fn next(&self) -> Option<Change> {
         let (now, disk, held) = (self.now.borrow(), self.disk.borrow(), self.held.borrow());
-        let free = |m: &&Mark| !held.contains(&m.id);
+        let free = |m: &&Mark| !held.iter().any(|(id, _)| *id == m.id);
         let same = |all: &[Mark], id: &str| all.iter().find(|m| m.id == id).cloned();
         let edited = now.iter().filter(free).find_map(|m| {
             let was = same(&disk, &m.id);
@@ -56,7 +71,7 @@ impl Book {
     fn new_words(&self) -> Option<(String, String)> {
         let now = self.words.borrow().clone()?.trim().to_string();
         let was = self.words_disk.borrow().clone();
-        (now != was && !self.held.borrow().iter().any(|h| h == WORDS)).then_some((was, now))
+        (now != was && !self.held.borrow().iter().any(|(id, _)| id == WORDS)).then_some((was, now))
     }
 
     fn unsaved(&self) -> bool {
@@ -69,6 +84,8 @@ enum Save {
     Ready,
     Saving,
     Saved,
+    /// Waiting for the person to pick a version.
+    Choose,
     Failed(String),
 }
 
@@ -98,10 +115,12 @@ pub struct Desk {
     save: RwSignal<Save>,
     clash: RwSignal<Vec<(String, Other)>>,
     can_paint: RwSignal<bool>,
+    /// Closed pages whose last save did not work. Shown by the app itself.
+    stuck: RwSignal<Vec<String>>,
 }
 
 impl Desk {
-    pub fn new() -> Self {
+    pub fn new(stuck: RwSignal<Vec<String>>) -> Self {
         let desk = Self {
             book: StoredValue::new_local(Rc::default()),
             marks: RwSignal::new(vec![]),
@@ -116,16 +135,19 @@ impl Desk {
             save: RwSignal::new(Save::Ready),
             clash: RwSignal::new(vec![]),
             can_paint: RwSignal::new(true),
+            stuck,
         };
         let leaving = window_event_listener(ev::beforeunload, move |e| {
-            if desk.book.with_value(|b| b.unsaved()) {
+            let book = desk.book.get_value();
+            if book.unsaved() {
                 e.prevent_default();
+                desk.sync(book); // without waiting for the pause
             }
         });
         on_cleanup(move || {
             leaving.remove();
             if let Some(book) = desk.book.try_get_value() {
-                desk.sync(book);
+                desk.leave(book);
             }
         });
         desk
@@ -151,11 +173,30 @@ impl Desk {
         });
     }
 
+    /// Save what is left of a page that is being closed, and keep it until that worked.
+    fn leave(self, book: Rc<Book>) {
+        if book.unsaved() {
+            LEFT.with_borrow_mut(|all| all.push(book.clone()));
+            self.sync(book.clone());
+            if !book.busy.get() {
+                self.stuck.update(|all| all.push(book.page.clone()));
+            }
+        }
+    }
+
     pub fn load(self, page: &str) {
-        self.sync(self.book.get_value());
-        let book = Rc::new(Book {
-            page: page.into(),
-            ..Default::default()
+        self.leave(self.book.get_value());
+        let left = LEFT.with_borrow_mut(|all| {
+            let place = all.iter().position(|b| b.page == page)?;
+            Some(all.remove(place))
+        });
+        self.stuck.update(|all| all.retain(|p| p != page));
+        let again = left.is_some();
+        let book = left.unwrap_or_else(|| {
+            Rc::new(Book {
+                page: page.into(),
+                ..Default::default()
+            })
         });
         self.book.set_value(book.clone());
         self.marks.set(vec![]);
@@ -167,6 +208,14 @@ impl Desk {
         self.save.set(Save::Ready);
         self.clash.set(vec![]);
         if page.is_empty() || page.contains("://") {
+            return;
+        }
+        if again {
+            self.marks.set(book.now.borrow().clone());
+            self.words.set(book.words.borrow().clone());
+            self.ready.set(true);
+            self.open.set(true);
+            self.sync(book);
             return;
         }
         spawn_local(async move {
@@ -236,12 +285,16 @@ impl Desk {
     /// Save every difference, one at a time. A failure keeps the text and is shown.
     fn sync(self, book: Rc<Book>) {
         if book.busy.get() {
-            return; // the save under way takes this change too
+            // The save under way takes this change too. Look again when it is over.
+            if self.shows(&book) {
+                self.later(book);
+            }
+            return;
         }
         if book.next().is_none() && book.new_words().is_none() {
-            // Typed and taken back: there is nothing left to save.
-            if self.shows(&book) && self.save.get_untracked() != Save::Ready {
-                self.save.set(Save::Saved);
+            // Typed and taken back, or waiting for a choice: there is nothing to send.
+            if self.shows(&book) && self.save.get_untracked() != Save::Ready || book.unsaved() {
+                self.finish(&book, Ok(()));
             }
             return;
         }
@@ -250,16 +303,42 @@ impl Desk {
             self.save.set(Save::Saving);
         }
         spawn_local(async move {
-            let result = self.send_all(&book).await;
+            let result = Self::send_all(&book).await;
             book.busy.set(false);
-            if self.shows(&book) {
-                self.save
-                    .set(result.map_or_else(Save::Failed, |()| Save::Saved));
-            }
+            self.finish(&book, result);
         });
     }
 
-    async fn send_all(self, book: &Rc<Book>) -> Result<(), String> {
+    /// Say how saving went: in the panel, or above the library once the page is closed.
+    fn finish(self, book: &Rc<Book>, result: Result<(), String>) {
+        if self.shows(book) {
+            let held = book.held.borrow().clone();
+            self.save.set(match result {
+                Err(why) => Save::Failed(why),
+                Ok(()) if held.is_empty() => Save::Saved,
+                Ok(()) => Save::Choose,
+            });
+            if !held.is_empty() {
+                self.open.set(true);
+            }
+            self.clash.set(held);
+            return;
+        }
+        let waiting = LEFT.with_borrow(|all| all.iter().any(|b| Rc::ptr_eq(b, book)));
+        if waiting && book.unsaved() {
+            self.stuck.update(|all| {
+                if !all.contains(&book.page) {
+                    all.push(book.page.clone());
+                }
+            });
+        } else if waiting {
+            LEFT.with_borrow_mut(|all| all.retain(|b| !Rc::ptr_eq(b, book)));
+            self.stuck.update(|all| all.retain(|p| *p != book.page));
+        }
+    }
+
+    async fn send_all(book: &Rc<Book>) -> Result<(), String> {
+        let hold = |id: String, other| book.held.borrow_mut().push((id, other));
         loop {
             if let Some(change) = book.next() {
                 let url = format!("/api/marks/{}", book.page);
@@ -270,13 +349,13 @@ impl Desk {
                     .map(|m| m.id.clone());
                 match put::<_, Option<Mark>>(&url, &change).await? {
                     None => drop(change.apply(&mut book.disk.borrow_mut())),
-                    Some(other) => self.hold(book, id.unwrap_or_default(), Other::Mark(other)),
+                    Some(other) => hold(id.unwrap_or_default(), Other::Mark(other)),
                 }
             } else if let Some(change) = book.new_words() {
                 let url = format!("/api/words/{}", book.page);
                 match put::<_, String>(&url, &change).await? {
                     None => *book.words_disk.borrow_mut() = change.1,
-                    Some(other) => self.hold(book, WORDS.into(), Other::Words(other)),
+                    Some(other) => hold(WORDS.into(), Other::Words(other)),
                 }
             } else {
                 return Ok(());
@@ -284,20 +363,10 @@ impl Desk {
         }
     }
 
-    fn hold(self, book: &Rc<Book>, id: String, other: Other) {
-        book.held.borrow_mut().push(id.clone());
-        if self.shows(book) {
-            self.open.set(true);
-            self.clash.update(|all| all.push((id, other)));
-        }
-    }
-
     /// Continue from the version saved elsewhere, with either text on top of it.
     fn settle(self, id: &str, keep_mine: bool) {
         let book = self.book.get_value();
-        let found = self
-            .clash
-            .with_untracked(|all| all.iter().find(|(i, _)| i == id).cloned());
+        let found = book.held.borrow().iter().find(|(i, _)| i == id).cloned();
         let Some((_, other)) = found else {
             return;
         };
@@ -327,8 +396,8 @@ impl Desk {
                 }
             }
         }
-        book.held.borrow_mut().retain(|h| h != id);
-        self.clash.update(|all| all.retain(|(i, _)| i != id));
+        book.held.borrow_mut().retain(|(i, _)| i != id);
+        self.clash.set(book.held.borrow().clone());
         self.sync(book);
     }
 
@@ -418,6 +487,21 @@ impl Desk {
         let pick = pick();
         if self.pick.with_untracked(|p| *p != pick) {
             self.pick.set(pick);
+        }
+    }
+
+    /// 1, 2 and 3 choose a label, so selecting with the keyboard needs no mouse.
+    pub fn key(self, e: &ev::KeyboardEvent) {
+        let typing = e.target().and_then(|t| t.dyn_into::<Element>().ok());
+        let typing = typing.is_some_and(|t| t.matches("input, textarea, select") == Ok(true));
+        if typing || e.ctrl_key() || e.alt_key() || e.meta_key() {
+            return;
+        }
+        let label = Label::ALL.into_iter().zip(["1", "2", "3"]);
+        let label = label.into_iter().find(|(_, k)| *k == e.key());
+        if let (Some((label, _)), Some((.., mark))) = (label, self.pick.get_untracked()) {
+            e.prevent_default();
+            self.add(Mark { label, ..mark });
         }
     }
 
@@ -615,19 +699,23 @@ fn class(label: Label) -> &'static str {
 pub fn Picker(desk: Desk) -> impl IntoView {
     let choices = move || {
         desk.pick.get().map(|(x, y, mark)| {
-            let one = |label: Label| {
+            let one = |(label, key): (Label, u8)| {
                 let mark = Mark { label, ..mark.clone() };
-                view! { <button on:click=move |_| desk.add(mark.clone())><i class=class(label)></i>{label.name()}</button> }
+                view! { <button on:click=move |_| desk.add(mark.clone())><i class=class(label)>{key}</i>{label.name()}</button> }
             };
             view! {
                 <div class="picker" role="group" aria-label="Mark the selected text" style:--x=format!("{x:.0}px") style:--y=format!("{y:.0}px")
                     on:mousedown=|e| e.prevent_default()>
-                    {Label::ALL.map(one).collect_view()}
+                    {Label::ALL.into_iter().zip(1..).map(one).collect_view()}
                 </div>
             }
         })
     };
-    view! { {choices} }
+    let said = move || {
+        let shown = desk.pick.with(Option::is_some);
+        shown.then_some("Press 1 for Important, 2 for Question or 3 for To build.")
+    };
+    view! { {choices}<p class="said" role="status">{said}</p> }
 }
 
 /// Everything marked and written on this page.
@@ -660,6 +748,7 @@ pub fn Panel(desk: Desk) -> impl IntoView {
         Save::Ready => "Notes stay on this laptop. GitHub does not back them up.".to_string(),
         Save::Saving => "Saving".into(),
         Save::Saved => "Saved on this laptop. GitHub does not back it up.".into(),
+        Save::Choose => "Choose a version below to finish saving.".into(),
         Save::Failed(why) => why,
     };
     let failed = move || matches!(desk.save.get(), Save::Failed(_));
@@ -764,7 +853,10 @@ fn Card(desk: Desk, id: String) -> impl IntoView {
                 <Show when=move || !mark.get().quote.is_empty() fallback=|| view! { <span></span> }>
                     <select aria-label="Label" on:change=label>{options.clone().collect_view()}</select>
                 </Show>
-                <button class="tool" aria-label="Delete this note" title="Delete" on:click=move |_| id.with_value(|id| desk.remove(id))>{icon(icons::BIN)}</button>
+                // Deleting would hide the two versions before one is picked.
+                <Show when=move || !desk.clash.with(|all| id.with_value(|id| all.iter().any(|(i, _)| i == id)))>
+                    <button class="tool" aria-label="Delete this note" title="Delete" on:click=move |_| id.with_value(|id| desk.remove(id))>{icon(icons::BIN)}</button>
+                </Show>
             </div>
             <Clash desk key=id.get_value() />
         </li>
@@ -810,10 +902,10 @@ fn Clash(desk: Desk, key: String) -> impl IntoView {
         };
         Some(view! {
             <div class="clash" role="alert">
-                <p>"This was also changed somewhere else. Nothing is lost yet. The other version:"</p>
+                <p>"This was also changed somewhere else. Both versions are kept until you choose. The other version:"</p>
                 <blockquote>{text}</blockquote>
                 <button class="plain" on:click=move |_| key.with_value(|k| desk.settle(k, true))>"Keep mine"</button>
-                <button class="plain" on:click=move |_| key.with_value(|k| desk.settle(k, false))>"Use the other"</button>
+                <button class="plain" on:click=move |_| key.with_value(|k| desk.settle(k, false))>"Replace mine with it"</button>
             </div>
         })
     };

@@ -23,7 +23,11 @@ enum Hunt {
 }
 
 #[component]
-pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView {
+pub fn Reader(
+    graph: RwSignal<Graph>,
+    chosen: RwSignal<String>,
+    stuck: RwSignal<Vec<String>>,
+) -> impl IntoView {
     let html = RwSignal::new(String::new());
     let viewer = Viewer::new();
     let as_text = RwSignal::new(false);
@@ -35,7 +39,7 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
     let waiting = RwSignal::new(false);
     let hunt = RwSignal::new(Hunt::Ready);
     let show_pdf = Memo::new(move |_| has_pdf() && !as_text.get());
-    let desk = Desk::new();
+    let desk = Desk::new(stuck);
     desk.follow(move || {
         html.track();
         viewer.pages.track();
@@ -138,7 +142,7 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
     };
     let file = move || format!("/pdf/{}", chosen.get());
     view! {
-        <aside class="reader" tabindex="-1" node_ref=pane aria-label="Reader">
+        <aside class="reader" tabindex="-1" node_ref=pane aria-label="Reader" on:keydown=move |e| desk.key(&e)>
             <div class="bar" role="group" aria-label="Reader controls">
                 <Show when=move || show_pdf.get()>
                     <button class="tool" aria-label="Side panel" title="Side panel" aria-pressed=move || viewer.side.get().to_string() on:click=move |_| viewer.toggle_side()>{icon(icons::SIDEBAR)}</button>
