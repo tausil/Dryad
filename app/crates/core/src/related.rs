@@ -26,7 +26,7 @@ pub struct Found {
 
 const KEEP: usize = 8;
 
-/// The closest papers first. `known` holds the titles already in the library.
+/// The closest papers first. `known` holds the titles and links already in the library.
 pub fn rank(paper: &Work, others: Vec<Work>, known: &[String]) -> Vec<Found> {
     let sources: HashSet<&String> = paper.referenced_works.iter().collect();
     let mut seen: HashSet<String> = known.iter().map(|t| plain(t)).collect();
@@ -34,7 +34,7 @@ pub fn rank(paper: &Work, others: Vec<Work>, known: &[String]) -> Vec<Found> {
     let mut scored: Vec<(f64, Found)> = vec![];
     for w in others {
         let title = w.title.clone().unwrap_or_default();
-        if title.is_empty() || w.id == paper.id || !seen.insert(plain(&title)) {
+        if title.is_empty() || w.id == paper.id {
             continue;
         }
         let shared = w.referenced_works.iter().filter(|r| sources.contains(r));
@@ -55,7 +55,13 @@ pub fn rank(paper: &Work, others: Vec<Work>, known: &[String]) -> Vec<Found> {
         scored.push((score, found(w, title, shared, sources.len(), cites)));
     }
     scored.sort_by(|a, b| b.0.total_cmp(&a.0));
-    scored.into_iter().take(KEEP).map(|(_, f)| f).collect()
+    // Sorted first, so the best of several records for one paper is the one that stays.
+    let ranked = scored.into_iter().map(|(_, f)| f);
+    let fresh = ranked.filter(|f| {
+        let title = seen.insert(plain(&f.title));
+        seen.insert(plain(&f.url)) && title
+    });
+    fresh.take(KEEP).collect()
 }
 
 fn found(w: Work, title: String, shared: usize, of: usize, cites: bool) -> Found {
@@ -138,11 +144,32 @@ mod tests {
         let me = work("P", "Mine", &["a", "b", "c"]);
         let long = ["a", "b", "c", "1", "2", "3", "4", "5", "6", "7"];
         let all = vec![
-            work("Two", "Two", &["a", "b"]),
-            work("Three", "Three", &long),
+            work("Two", "Shares two", &["a", "b"]),
+            work("Three", "Shares three", &long),
         ];
         let ids: Vec<_> = rank(&me, all, &[]).into_iter().map(|f| f.id).collect();
         assert_eq!(ids, ["Three", "Two"]);
+    }
+
+    #[test]
+    fn a_weak_record_does_not_hide_a_better_one() {
+        let me = work("P", "Mine", &["a", "b", "c"]);
+        let all = vec![
+            work("Weak", "Same", &["a"]),
+            work("Good", "Same", &["a", "b", "c"]),
+            work("Worse", "Same", &["a", "b"]),
+        ];
+        let ids: Vec<_> = rank(&me, all, &[]).into_iter().map(|f| f.id).collect();
+        assert_eq!(ids, ["Good"]);
+    }
+
+    #[test]
+    fn a_library_paper_with_another_title_is_left_out() {
+        let me = work("P", "Mine", &["a", "b"]);
+        let mut w = work("W", "Its Longer Title", &["a", "b"]);
+        w.doi = Some("https://doi.org/10.48550/arXiv.2301.00001".into());
+        let known = ["Its Title", "https://arxiv.org/abs/2301.00001"].map(String::from);
+        assert_eq!(rank(&me, vec![w], &known), []);
     }
 
     #[test]

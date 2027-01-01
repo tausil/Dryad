@@ -146,7 +146,8 @@ async fn related_papers(State(dirs): State<Arc<Dirs>>, UrlPath(id): UrlPath<Stri
         return Json(found).into_response();
     }
     let url = node.url.clone();
-    let known: Vec<String> = g.nodes.iter().map(|n| n.title.clone()).collect();
+    let known = g.nodes.iter().flat_map(|n| [&n.title, &n.url]);
+    let known: Vec<String> = known.cloned().collect();
     let search = move || {
         let (paper, others) = openalex::near(&url)?;
         Ok(related::rank(&paper, others, &known))
@@ -169,7 +170,7 @@ async fn related_papers(State(dirs): State<Arc<Dirs>>, UrlPath(id): UrlPath<Stri
 /// other folder can be reached.
 fn pdf_of(repo: &Path, id: &str) -> Option<PathBuf> {
     let name = id.strip_prefix("papers/")?;
-    let safe = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    let safe = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
     let note = repo.join("papers").join(name).with_extension("md");
     let pdf = note.with_extension("pdf");
     (safe && note.is_file() && pdf.is_file()).then_some(pdf)
@@ -326,6 +327,20 @@ mod tests {
         ] {
             assert_eq!(status(ADDRESS, path).await, StatusCode::NOT_FOUND, "{path}");
         }
+    }
+
+    #[test]
+    fn opens_only_pdfs_inside_the_papers_folder() {
+        let repo = std::env::temp_dir().join(format!("dryad-pdf-{}", std::process::id()));
+        fs::create_dir_all(repo.join("papers")).unwrap();
+        for name in ["papers", "papers/a", "private"] {
+            fs::write(repo.join(name).with_extension("md"), "x").unwrap();
+            fs::write(repo.join(name).with_extension("pdf"), "x").unwrap();
+        }
+        let ids = ["papers/a", "papers/", "papers/../private"];
+        let found = ids.map(|id| pdf_of(&repo, id).is_some());
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(found, [true, false, false]);
     }
 
     #[tokio::test]

@@ -174,10 +174,11 @@ fn finder(graph: RwSignal<Graph>, chosen: RwSignal<String>, hunt: RwSignal<Hunt>
             let said = match Request::get(&format!("/api/related/{id}")).send().await {
                 Ok(r) if r.ok() => {
                     let found: Vec<Found> = r.json().await.unwrap_or_default();
-                    let count = found.len();
-                    graph.update(|g| add(g, &id, found));
+                    let none = found.is_empty();
+                    let count = graph.try_update(|g| add(g, &id, found)).unwrap_or(0);
                     match count {
-                        0 => "No close papers found.".to_string(),
+                        0 if none => "No close papers found.".to_string(),
+                        0 => "These suggestions are already on the map.".to_string(),
                         1 => "Added 1 suggestion to the map.".to_string(),
                         n => format!("Added {n} suggestions to the map."),
                     }
@@ -204,7 +205,9 @@ fn finder(graph: RwSignal<Graph>, chosen: RwSignal<String>, hunt: RwSignal<Hunt>
 }
 
 /// Put suggestions on the map beside their paper. They last until the page is reloaded.
-fn add(g: &mut Graph, id: &str, found: Vec<Found>) {
+/// Returns how many were new.
+fn add(g: &mut Graph, id: &str, found: Vec<Found>) -> usize {
+    let before = g.edges.len();
     let topic = g.nodes.iter().find(|n| n.id == id);
     let topic = topic.map(|n| n.topic.clone()).unwrap_or_default();
     for f in found {
@@ -226,6 +229,7 @@ fn add(g: &mut Graph, id: &str, found: Vec<Found>) {
             });
         }
     }
+    g.edges.len() - before
 }
 
 #[component]

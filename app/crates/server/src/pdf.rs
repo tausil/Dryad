@@ -2,7 +2,16 @@
 
 use axum::body::Bytes;
 use dryad_core::pdf::{Page, pages};
-use std::{collections::VecDeque, fs, path::Path, process::Command, sync::Mutex};
+use std::{
+    collections::VecDeque,
+    fs,
+    io::Read,
+    path::Path,
+    process::{Command, Stdio},
+    sync::{Mutex, mpsc},
+    thread,
+    time::Duration,
+};
 
 /// Sharp at normal zoom on a high-density screen, and still quick to draw.
 const DPI: &str = "180";
@@ -13,6 +22,8 @@ static DONE: Mutex<VecDeque<(String, Bytes)>> = Mutex::new(VecDeque::new());
 const KEEP: usize = 60;
 /// One tool runs at a time, which keeps a small laptop responsive and never makes a page twice.
 static BUSY: Mutex<()> = Mutex::new(());
+/// A page takes about a second, so a tool still running after this long is stuck.
+const WAIT: Duration = Duration::from_secs(20);
 
 pub fn text(pdf: &Path) -> Option<Vec<Page>> {
     let out = run("pdftotext", &["-bbox", &plain(pdf), "-"], pdf)?;
@@ -45,9 +56,8 @@ fn run(tool: &str, args: &[&str], pdf: &Path) -> Option<Bytes> {
     // Git for Windows has an older `pdftotext` that lacks `-bbox`, so MiKTeX's name goes first.
     let out = [format!("miktex-{tool}"), tool.to_string()]
         .iter()
-        .filter_map(|name| Command::new(name).args(args).output().ok())
-        .find(|out| out.status.success() && !out.stdout.is_empty())?;
-    let out = Bytes::from(out.stdout);
+        .find_map(|name| output(Command::new(name).args(args), WAIT))?;
+    let out = Bytes::from(out);
     let mut all = DONE.lock().ok()?;
     all.push_back((key, out.clone()));
     if all.len() > KEEP {
@@ -56,8 +66,57 @@ fn run(tool: &str, args: &[&str], pdf: &Path) -> Option<Bytes> {
     Some(out)
 }
 
+/// What a command prints, or nothing if it fails or takes too long.
+fn output(command: &mut Command, wait: Duration) -> Option<Vec<u8>> {
+    let quiet = command.stdin(Stdio::null()).stderr(Stdio::null());
+    let mut child = quiet.stdout(Stdio::piped()).spawn().ok()?;
+    let mut pipe = child.stdout.take()?;
+    let (send, printed) = mpsc::channel();
+    thread::spawn(move || {
+        let mut out = vec![];
+        let read = pipe.read_to_end(&mut out);
+        let _ = send.send(read.is_ok().then_some(out));
+    });
+    let Ok(out) = printed.recv_timeout(wait) else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return None;
+    };
+    let ended_well = child.wait().ok()?.success();
+    out.filter(|o| ended_well && !o.is_empty())
+}
+
 /// Windows adds `\\?\` to full paths, which these tools cannot open.
 fn plain(path: &Path) -> String {
     let path = path.to_string_lossy();
     path.strip_prefix(r"\\?\").unwrap_or(&path).to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    #[test]
+    fn a_stuck_tool_is_stopped() {
+        let start = Instant::now();
+        // The test program itself stands in for a tool that never finishes.
+        let mut stuck = Command::new(std::env::current_exe().unwrap());
+        stuck.args(["--ignored", "--exact", "pdf::tests::sleeps"]);
+        assert_eq!(output(&mut stuck, Duration::from_millis(300)), None);
+        assert!(start.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    #[ignore = "only run by a_stuck_tool_is_stopped"]
+    fn sleeps() {
+        thread::sleep(Duration::from_secs(10));
+    }
+
+    #[test]
+    fn a_working_tool_gives_its_output() {
+        let mut list = Command::new(std::env::current_exe().unwrap());
+        let out = output(list.arg("--list"), Duration::from_secs(10)).unwrap();
+        assert!(String::from_utf8_lossy(&out).contains("a_stuck_tool_is_stopped"));
+    }
 }
