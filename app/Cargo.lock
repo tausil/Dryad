@@ -458,6 +458,7 @@ dependencies = [
  "pulldown-cmark",
  "pulldown-latex",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -480,7 +481,9 @@ version = "0.1.0"
 dependencies = [
  "dryad-core",
  "gloo-net 0.8.0",
+ "js-sys",
  "leptos",
+ "serde",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

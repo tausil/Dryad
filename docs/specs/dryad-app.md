@@ -3,7 +3,7 @@
 **DRYAD: Digital Repository for Yoked Annotations and Documents**
 *Discover · Read · Yoke · Annotate · Develop*
 
-Status: approved 1 January 2027. Step 1 is being built. Items marked **(call)** were chosen by the agent and can be changed.
+Status: approved 1 January 2027. Step 1 is done and step 2, highlighting and writing, is built. Items marked **(call)** were chosen by the agent and can be changed.
 
 ## Why
 
@@ -45,6 +45,7 @@ The artwork and the work are kept apart. The front page is a poster, and the lib
 - **Index:** each row turns into a road sign when pointed at, and the map lights up the same entry. It also serves keyboard and screen-reader users.
 - **Map:** a blue sign with a page is a paper with a note, a white one is a paper to read, and a green block is an idea to build. A pale sign with a plus is a suggested paper. The index headings show the same symbols.
 - **Study note:** opens as a PDF viewer with page pictures, page number, zoom, print and download. A switch shows the same note as text, with the quiz and equations.
+- **My notes:** a panel beside the page lists its highlights and notes in reading order. Selecting text offers three labels: Important, Question and To build. Each has its own colour and is also named in words.
 - **Idea:** opens in place of the index, so the map stays visible beside it.
 - **Motion:** the plane, clouds and turbines move slowly on the front page only. They stop when paused, and for people who ask their system for less motion.
 
@@ -85,17 +86,17 @@ Existing files stay the source of truth. There is no database.
 
 The first design had a separate `yokes.toml` for reasons. It was dropped because `ideas.md` already gives a reason beside every link.
 
-Highlights, notes and drawings go in `annotations/<note>.json`, using the W3C Web Annotation model. Each highlight stores the quoted text, the words around it and its position.
+Highlights, notes and drawings go in `annotations/`, in one file per page such as `annotations/papers/agent-undo.json`, using the W3C Web Annotation model. Each highlight stores the quoted text and up to 60 characters on each side. It stores no position, because the PDF pages and the text view of one note break their lines differently. The same highlight therefore appears in both.
 
-**When a note changes,** the app looks for the quote again using the surrounding words. If there is no single clear match, the highlight moves to an "unplaced" list. It is never deleted or guessed.
+**When a note changes,** the app looks for the quote again using the surrounding words. If there is no single clear match, the highlight moves to a "Text not found" list in the panel, with its note. It is never deleted or guessed.
 
 Drawings are strokes attached to a section. The reading column has a fixed width so they stay aligned **(call)**.
 
 ## Safety
 
-- The server accepts connections only from this laptop, and rejects requests that come from other websites.
+- The server accepts connections only from this laptop, and rejects requests that come from other websites. Saving also requires that the request comes from Dryad's own page.
 - It can write only to `annotations/` and the "In my own words" section of a note.
-- Saving writes a temporary file, then swaps it in. If the file changed on disk meanwhile, the app shows both versions instead of overwriting.
+- Saving writes a temporary file, then swaps it in. If the file changed on disk meanwhile, the app shows both versions instead of overwriting, and the owner picks one. A damaged file is reported and left as it is.
 - HTML inside notes is cleaned before display.
 - PDF pages are made only for notes that exist, so the address cannot be used to open another file.
 - Searching for connected papers is the only time the app uses the internet, and only when the button is pressed. It sends the paper's arXiv number and OpenAlex's own numbers for the paper and its sources. Notes, highlights and names are never sent.
@@ -114,7 +115,7 @@ Drawings are strokes attached to a section. The reading column has a fixed width
 Each step is usable by itself and is approved before the next one starts.
 
 1. **Graph and reader.** Done when every paper and idea appears, clicking one opens it, and the agent undo note shows its figures and equations correctly.
-2. **Highlight and write.** Done when highlights survive a restart and an edit elsewhere in the note, and an edited quote lands in "unplaced".
+2. **Highlight and write.** Done when highlights survive a restart and an edit elsewhere in the note, and an edited quote lands in "Text not found".
 3. **Draw.** Done when strokes survive a restart and stay aligned after resizing the window.
 4. **Read-only public site.** The same app without saving, on GitHub Pages.
 

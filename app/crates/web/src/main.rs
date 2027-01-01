@@ -1,5 +1,6 @@
 mod icons;
 mod map;
+mod marks;
 mod pages;
 mod reader;
 
@@ -57,6 +58,8 @@ fn App() -> impl IntoView {
     let scene = StoredValue::new_local(Scene::new(Graph::default()));
     let error = RwSignal::new(String::new());
     let chosen = RwSignal::new(hash());
+    let stuck = RwSignal::new(Vec::<String>::new());
+    marks::guard();
     let (search, topic, hint) = (
         RwSignal::new(String::new()),
         RwSignal::new(String::new()),
@@ -105,7 +108,11 @@ fn App() -> impl IntoView {
         }
     });
     window_event_listener(ev::keydown, move |e| {
-        if e.key() == "Escape" && reading.get_untracked() {
+        // In a text box, Escape only leaves the box.
+        let typing = e
+            .target()
+            .is_some_and(|t| t.has_type::<leptos::web_sys::HtmlTextAreaElement>());
+        if e.key() == "Escape" && !typing && reading.get_untracked() {
             open("map");
         }
     });
@@ -215,11 +222,27 @@ fn App() -> impl IntoView {
                     <Map scene graph chosen search topic hint refit />
                     <button class="tool" aria-label="Fit map" title="Fit map" on:click=move |_| refit.notify()>{icons::icon(icons::FIT)}</button>
                 </section>
-                <Show when=move || reading.get()><Reader graph chosen /></Show>
+                <Show when=move || reading.get()><Reader graph chosen stuck /></Show>
             </main>
         }
     };
+    let unsaved = move || {
+        let title = |id: &String| {
+            let name = graph.with(|g| {
+                g.nodes
+                    .iter()
+                    .find(|n| n.id == *id)
+                    .map(|n| n.title.clone())
+            });
+            name.unwrap_or_else(|| id.clone())
+        };
+        stuck.get().into_iter().next().map(|id| {
+            let text = format!("What you wrote on \u{201c}{}\u{201d} is not saved. Keep Dryad open.", title(&id));
+            view! { <p class="message unsaved" role="alert">{text}" "<button class="plain" on:click=move |_| open(&id)>"Open it to save"</button></p> }
+        })
+    };
     view! {
+        {unsaved}
         <Show when=move || !error.get().is_empty()><p class="message" role="alert">{error}</p></Show>
         <Show when=move || home.get() fallback=library>{front()}</Show>
     }

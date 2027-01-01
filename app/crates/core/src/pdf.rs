@@ -9,14 +9,13 @@ pub struct Page {
     pub lines: Vec<Line>,
 }
 
-/// One printed line: its left edge, its bottom edge, its size and its words.
+/// One printed line: its bottom edge, its height, its right edge, and where each word starts.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Line {
-    pub x: f64,
     pub y: f64,
-    pub width: f64,
     pub height: f64,
-    pub text: String,
+    pub end: f64,
+    pub words: Vec<(f64, String)>,
 }
 
 /// Read the output of `pdftotext -bbox`, joining neighbouring words into lines.
@@ -37,20 +36,15 @@ pub fn pages(bbox: &str) -> Vec<Page> {
             let (x0, x1) = (number(row, "xMin"), number(row, "xMax"));
             let (y0, y1) = (number(row, "yMin"), number(row, "yMax"));
             match page.lines.last_mut() {
-                Some(l)
-                    if (l.y - y1).abs() < 2.0
-                        && (-1.0..l.height).contains(&(x0 - l.x - l.width)) =>
-                {
-                    l.text += " ";
-                    l.text += &text;
-                    l.width = x1 - l.x;
+                Some(l) if (l.y - y1).abs() < 2.0 && (-1.0..l.height).contains(&(x0 - l.end)) => {
+                    l.words.push((x0, text));
+                    l.end = x1;
                 }
                 _ => page.lines.push(Line {
-                    x: x0,
                     y: y1,
-                    width: x1 - x0,
                     height: y1 - y0,
-                    text,
+                    end: x1,
+                    words: vec![(x0, text)],
                 }),
             }
         }
@@ -90,8 +84,10 @@ mod tests {
   </page>"#,
         );
         assert_eq!((p.len(), p[0].width, p[0].height), (2, 612.0, 792.0));
-        let text: Vec<_> = p[0].lines.iter().map(|l| l.text.as_str()).collect();
-        assert_eq!(text, ["R&D notes", "Right", "next"]);
-        assert_eq!((p[0].lines[0].x, p[0].lines[0].width), (50.0, 60.0));
+        let words = |i: usize| p[0].lines[i].words.clone();
+        assert_eq!(words(0), [(50.0, "R&D".into()), (83.0, "notes".into())]);
+        assert_eq!(words(1), [(320.0, "Right".into())]);
+        assert_eq!(words(2), [(50.0, "next".into())]);
+        assert_eq!(p[0].lines[0].end, 110.0);
     }
 }

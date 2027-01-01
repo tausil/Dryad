@@ -1,13 +1,16 @@
 //! The page view: pictures of the PDF pages with selectable text on top, zoom and page controls.
 
 use crate::icons::{self, icon};
-use dryad_core::pdf::Page;
+use dryad_core::pdf::{Line, Page};
 use leptos::{ev, html::Div, prelude::*, wasm_bindgen::JsCast, web_sys::CanvasRenderingContext2d};
 
 /// Space above and between pages, in points, so it grows with the page.
 const GAP: f64 = 12.0;
 /// Screen pixels per point at 100%.
 const FULL: f64 = 96.0 / 72.0;
+
+/// How far a word may sit from its print, in points, before it is moved.
+const DRIFT: f64 = 0.75;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Fit {
@@ -53,9 +56,13 @@ impl Viewer {
     }
 
     /// Follow the window's width unless the reader has picked a zoom.
-    fn refit(&self) {
-        let widest = (self.pages).with_untracked(|p| p.iter().map(|p| p.width).fold(0.0, f64::max));
-        let (Some(area), true) = (self.area.try_get_untracked().flatten(), widest > 0.0) else {
+    pub fn refit(&self) {
+        // This runs a frame later, when the note may already be closed.
+        let widest = |p: &Vec<Page>| p.iter().map(|p| p.width).fold(0.0, f64::max);
+        let Some(widest) = self.pages.try_with_untracked(widest).filter(|w| *w > 0.0) else {
+            return;
+        };
+        let Some(area) = self.area.get_untracked() else {
             return;
         };
         let full = (area.client_width() as f64 - 32.0) / widest;
@@ -189,11 +196,16 @@ where
         let pen = pen();
         pages.into_iter().enumerate().map(|(i, page)| {
             let lines = page.lines.into_iter().map(|l| {
-                let natural = pen.as_ref().and_then(|c| c.measure_text(&l.text).ok());
-                let natural = natural.map_or(0.0, |m| m.width()) / 100.0 * l.height;
-                let stretch = if natural > 0.0 { l.width / natural } else { 1.0 };
+                let left = l.words.first().map_or(0.0, |w| w.0);
+                let (stretch, runs) = runs(&l, |text| {
+                    let size = pen.as_ref().and_then(|c| c.measure_text(text).ok());
+                    size.map_or(0.0, |m| m.width()) / 100.0
+                });
+                let runs = runs.into_iter().map(|(nudge, text)| {
+                    view! { <i style:margin-left=format!("{nudge:.3}em")>{text}</i> }
+                }).collect_view();
                 view! {
-                    <span style:--x=l.x.to_string() style:--y=(l.y - l.height).to_string() style:--h=l.height.to_string() style:--k=format!("{stretch:.4}")>{l.text}</span>
+                    <span style:--x=left.to_string() style:--y=(l.y - l.height).to_string() style:--h=l.height.to_string() style:--k=format!("{stretch:.4}")>{runs}</span>
                 }
             }).collect_view();
             view! {
@@ -222,7 +234,44 @@ where
     }
 }
 
-/// Measures words in the text layer's font at 100 pixels, to stretch each line over its picture.
+/// How much to stretch a line over its picture, and its text in pieces. A piece begins where
+/// the words have drifted from the print, such as after bold ones, and says how far to move.
+/// A spacing for every word would be simpler, but makes the browser take seconds per note.
+fn runs(line: &Line, measure: impl Fn(&str) -> f64) -> (f64, Vec<(f64, String)>) {
+    let last = line.words.len() - 1;
+    let texts: Vec<String> = (line.words.iter().enumerate())
+        .map(|(i, (_, w))| {
+            if i == last {
+                w.clone()
+            } else {
+                format!("{w} ")
+            }
+        })
+        .collect();
+    let sizes: Vec<f64> = texts.iter().map(|t| measure(t) * line.height).collect();
+    let (left, natural) = (line.words[0].0, sizes.iter().sum::<f64>());
+    let stretch = if natural > 0.0 {
+        (line.end - left) / natural
+    } else {
+        1.0
+    };
+    let mut at = left;
+    let mut out: Vec<(f64, String)> = vec![];
+    for (((x, _), text), size) in line.words.iter().zip(texts).zip(sizes) {
+        let drift = x - at;
+        match out.last_mut() {
+            Some((_, run)) if drift.abs() < DRIFT => *run += &text,
+            _ => {
+                out.push((drift / stretch / line.height, text));
+                at = *x;
+            }
+        }
+        at += size * stretch;
+    }
+    (stretch, out)
+}
+
+/// Measures words in the text layer's font at 100 pixels, to fit them to the print.
 fn pen() -> Option<CanvasRenderingContext2d> {
     let canvas = document().create_element("canvas").ok()?;
     let canvas: leptos::web_sys::HtmlCanvasElement = canvas.dyn_into().ok()?;

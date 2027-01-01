@@ -1,7 +1,8 @@
-//! Serves the app and the notes to this laptop only. Read-only for now.
+//! Serves the app and the notes to this laptop only. `store` does all the writing.
 
 mod openalex;
 mod pdf;
+mod store;
 
 use axum::{
     Json, Router,
@@ -14,6 +15,7 @@ use axum::{
 use base64::prelude::*;
 use dryad_core::{
     graph::{self, Files, Graph},
+    marks::Change,
     related::{self, Found},
 };
 use sha2::{Digest, Sha256};
@@ -23,13 +25,16 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
+use store::Refused;
 
 const ADDRESS: &str = "127.0.0.1:4747";
 
 #[tokio::main]
 async fn main() {
     let app_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let repo = app_dir.join("..").canonicalize().expect("repo folder");
+    // DRYAD_REPO points to another copy of the notes, so tests never touch the real ones.
+    let repo = std::env::var_os("DRYAD_REPO").map_or(app_dir.join(".."), PathBuf::from);
+    let repo = repo.canonicalize().expect("repo folder");
     let listener = tokio::net::TcpListener::bind(ADDRESS)
         .await
         .expect("port 4747 is in use; is Dryad already running?");
@@ -51,6 +56,8 @@ fn router(repo: PathBuf, web: PathBuf) -> Router {
         .route("/api/graph", get(graph_json))
         .route("/api/page/{*id}", get(page))
         .route("/files/{*path}", get(figure))
+        .route("/api/marks/{*id}", get(marks).put(change_marks))
+        .route("/api/words/{*id}", get(words).put(change_words))
         .route("/api/related/{*id}", get(related_papers))
         .route("/api/pdf/{*id}", get(pdf_text))
         .route("/page/{number}/{*id}", get(pdf_page))
@@ -73,6 +80,13 @@ async fn guard(request: Request, next: Next) -> Response {
         .and_then(|h| h.to_str().ok())
         .unwrap_or("");
     if host != ADDRESS && host != "localhost:4747" {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    // Browsers name the website behind every change. Only Dryad's own pages may make one.
+    let own =
+        |o: &HeaderValue| o.to_str().ok().and_then(|o| o.strip_prefix("http://")) == Some(host);
+    let reads = request.method().is_safe();
+    if !reads && !request.headers().get(header::ORIGIN).is_some_and(own) {
         return StatusCode::FORBIDDEN.into_response();
     }
     let mut response = next.run(request).await;
@@ -123,6 +137,56 @@ async fn page(
         id.rsplit_once('/').map_or("", |(d, _)| d)
     };
     Ok(Html(dryad_core::render::html(&text, dir, &files)))
+}
+
+async fn marks(State(dirs): State<Arc<Dirs>>, UrlPath(id): UrlPath<String>) -> Response {
+    if !known(&dirs, &id) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    match store::marks(&dirs.repo, &id) {
+        Ok(all) => Json(all).into_response(),
+        Err(why) => (StatusCode::INTERNAL_SERVER_ERROR, why).into_response(),
+    }
+}
+
+async fn change_marks(
+    State(dirs): State<Arc<Dirs>>,
+    UrlPath(id): UrlPath<String>,
+    Json(change): Json<Change>,
+) -> Response {
+    if !known(&dirs, &id) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    saved(store::change(&dirs.repo, &id, change))
+}
+
+async fn words(
+    State(dirs): State<Arc<Dirs>>,
+    UrlPath(id): UrlPath<String>,
+) -> Result<Json<String>, StatusCode> {
+    let found = store::words(&dirs.repo, &id);
+    found.map(Json).ok_or(StatusCode::NOT_FOUND)
+}
+
+async fn change_words(
+    State(dirs): State<Arc<Dirs>>,
+    UrlPath(id): UrlPath<String>,
+    Json((was, now)): Json<(String, String)>,
+) -> Response {
+    saved(store::set_words(&dirs.repo, &id, &was, &now))
+}
+
+/// Whether the library has a page to mark under this name.
+fn known(dirs: &Dirs, id: &str) -> bool {
+    graph::page(&notes(&dirs.repo), id).is_some()
+}
+
+fn saved<T: serde::Serialize>(result: Result<(), Refused<T>>) -> Response {
+    match result {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(Refused::Changed(now)) => (StatusCode::CONFLICT, Json(now)).into_response(),
+        Err(Refused::Failed(why)) => (StatusCode::INTERNAL_SERVER_ERROR, why).into_response(),
+    }
 }
 
 async fn figure(State(dirs): State<Arc<Dirs>>, UrlPath(path): UrlPath<String>) -> Response {
@@ -308,6 +372,38 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn only_its_own_pages_may_save() {
+        let repo = std::env::temp_dir().join(format!("dryad-save-{}", std::process::id()));
+        fs::create_dir_all(repo.join("papers")).unwrap();
+        fs::write(repo.join("papers/a.md"), "# A\n\n## In my own words\n").unwrap();
+        let put = async |path: &str, origin: Option<&str>| {
+            let mut request = Request::builder()
+                .method("PUT")
+                .uri(path)
+                .header(header::HOST, ADDRESS)
+                .header(header::CONTENT_TYPE, "application/json");
+            if let Some(o) = origin {
+                request = request.header(header::ORIGIN, o);
+            }
+            let request = request.body(Body::from(r#"["","Mine"]"#)).unwrap();
+            let app = router(repo.clone(), repo.clone());
+            app.oneshot(request).await.unwrap().status()
+        };
+        let own = format!("http://{ADDRESS}");
+        let results = [
+            put("/api/words/papers/a", Some("http://evil.example")).await,
+            put("/api/words/papers/a", None).await,
+            put("/api/words/papers/a", Some(&own)).await,
+            put("/api/page/papers/a", Some(&own)).await,
+        ];
+        let note = fs::read_to_string(repo.join("papers/a.md")).unwrap();
+        fs::remove_dir_all(&repo).unwrap();
+        let codes = results.map(|s| s.as_u16());
+        assert_eq!(codes, [403, 403, 204, 405]);
+        assert!(note.contains("Mine"));
+    }
+
+    #[tokio::test]
     async fn refuses_files_outside_the_notes() {
         for path in [
             "/api/page/AGENTS",
@@ -322,6 +418,9 @@ mod tests {
             "/page/1/ideas/1",
             "/api/related/https://arxiv.org/abs/0000.00000",
             "/api/pdf/README",
+            "/api/marks/README",
+            "/api/marks/papers/../AGENTS",
+            "/api/words/ideas/1",
             "/..%2f..%2fCargo.toml",
             "/%2e%2e/src/index.html",
         ] {
