@@ -155,10 +155,11 @@ fn App() -> impl IntoView {
         open("map");
     };
     let count = move |t: &str| graph.with(|g| matches(g, "", t).into_iter().filter(|m| *m).count());
+    // On the front page a sign only leads somewhere. In the library it also shows what is chosen.
     let sign = move |value: String, text: String| {
         let (on, t) = (value.clone(), value.clone());
         view! {
-            <button aria-pressed=move || (topic.get() == on).to_string() on:click=move |_| go(&value)>
+            <button aria-pressed=move || (!home.get()).then(|| (topic.get() == on).to_string()) on:click=move |_| go(&value)>
                 <span>{text}</span><b>{move || count(&t)}</b>
             </button>
         }
@@ -167,6 +168,13 @@ fn App() -> impl IntoView {
         view! {
             {sign(String::new(), "All topics".into())}
             {move || topics().into_iter().map(|t| sign(t.clone(), t)).collect_view()}
+        }
+    };
+    let sky = move || {
+        if calm.get() {
+            "Move the sky"
+        } else {
+            "Pause the sky"
         }
     };
     let front = move || {
@@ -180,7 +188,7 @@ fn App() -> impl IntoView {
                 </div>
                 <p class="motto">"Discover · Read · Yoke · Annotate · Develop"</p>
                 <div class="corner">
-                    <button class="tool sky" aria-pressed=move || calm.get().to_string() aria-label="Pause the moving sky" title="Pause the moving sky" on:click=move |_| calm.update(|c| *c = !*c)>
+                    <button class="tool sky" aria-label=sky title=sky on:click=move |_| calm.update(|c| *c = !*c)>
                         {move || if calm.get() { icons::icon(icons::PLAY) } else { icons::icon(icons::PAUSE) }}
                     </button>
                     <button class="enter" on:click=move |_| go("")>"Open the library"{icons::chevrons()}</button>
@@ -245,8 +253,11 @@ fn Index(
             n.topic.clone()
         };
         let (id, title) = (n.id.clone(), n.title.clone());
+        let (point, focus) = (id.clone(), id.clone());
         view! {
-            <li><a class="row" href=format!("#{id}") on:mouseenter=move |_| hint.set(id.clone()) on:mouseleave=move |_| hint.set(String::new())>
+            <li><a class="row" href=format!("#{id}")
+                on:mouseenter=move |_| hint.set(point.clone()) on:mouseleave=move |_| hint.set(String::new())
+                on:focus=move |_| hint.set(focus.clone()) on:blur=move |_| hint.set(String::new())>
                 {map::mark(n.kind)}<span>{title}<small>{about}</small></span>{icons::icon(icons::NEXT)}
             </a></li>
         }

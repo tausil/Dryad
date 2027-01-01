@@ -165,7 +165,7 @@ impl Scene {
         c: &CanvasRenderingContext2d,
         chosen: &str,
         show: &[bool],
-        width: f64,
+        (width, height): (f64, f64),
         still: bool,
     ) -> bool {
         let dark = window()
@@ -249,7 +249,8 @@ impl Scene {
                         && top < p.1 + p.3 - 2.0
                         && p.1 < top + h - 2.0
                 };
-                let inside = left >= 4.0 && left + w <= width - 4.0;
+                let inside =
+                    left >= 4.0 && left + w <= width - 4.0 && top >= 4.0 && top + h <= height - 4.0;
                 inside && !plates.iter().any(covers)
             };
             // Under the symbol if there is room, then above it, then to either side.
@@ -389,7 +390,7 @@ pub const KINDS: [(Kind, &str); 5] = [
 
 #[component]
 pub fn Map(
-    /// Kept by the app, so positions survive switching to the list and back.
+    /// Kept by the app, so positions survive a visit to the front page.
     scene: StoredValue<Scene, LocalStorage>,
     graph: RwSignal<Graph>,
     chosen: RwSignal<String>,
@@ -566,7 +567,7 @@ fn frame(
         let _ = ctx.set_transform(dpr, 0.0, 0.0, dpr, 0.0, 0.0);
         ctx.clear_rect(0.0, 0.0, w, h);
         let show = matches(&s.graph, &search.get_untracked(), &topic.get_untracked());
-        s.draw(&ctx, &chosen.get_untracked(), &show, w, still) || moving
+        s.draw(&ctx, &chosen.get_untracked(), &show, (w, h), still) || moving
     });
     if moving == Some(true) {
         animate(scene, canvas, chosen, search, topic);

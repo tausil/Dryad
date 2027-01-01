@@ -1,4 +1,4 @@
-"""Draws scene.html, the sky behind the map: python scene.py
+"""Draws scene.html, the artwork on the front page: python scene.py
 
 Plain geometry only. Colours are CSS classes in style.css, so the same drawing works by day and night.
 Parts that move while the page loads are separate layers, which keeps the motion smooth.
