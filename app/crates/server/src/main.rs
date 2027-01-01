@@ -98,13 +98,14 @@ async fn page(
     State(dirs): State<Arc<Dirs>>,
     UrlPath(id): UrlPath<String>,
 ) -> Result<Html<String>, StatusCode> {
-    let text = graph::page(&notes(&dirs.repo), &id).ok_or(StatusCode::NOT_FOUND)?;
+    let files = notes(&dirs.repo);
+    let text = graph::page(&files, &id).ok_or(StatusCode::NOT_FOUND)?;
     let dir = if id.starts_with("ideas") {
         ""
     } else {
         id.rsplit_once('/').map_or("", |(d, _)| d)
     };
-    Ok(Html(dryad_core::render::html(&text, dir)))
+    Ok(Html(dryad_core::render::html(&text, dir, &files)))
 }
 
 async fn figure(State(dirs): State<Arc<Dirs>>, UrlPath(path): UrlPath<String>) -> Response {
@@ -119,7 +120,7 @@ async fn figure(State(dirs): State<Arc<Dirs>>, UrlPath(path): UrlPath<String>) -
 
 async fn web_file(State(dirs): State<Arc<Dirs>>, request: Request) -> Response {
     match request.uri().path().trim_start_matches('/') {
-        "" => match fs::read_to_string(dirs.web.join("index.html")) {
+        "" | "index.html" => match fs::read_to_string(dirs.web.join("index.html")) {
             Ok(page) => {
                 let page = page.replace("\r\n", "\n");
                 (
@@ -264,6 +265,36 @@ mod tests {
             results,
             [StatusCode::OK, StatusCode::NOT_FOUND, StatusCode::NOT_FOUND]
         );
+    }
+
+    #[tokio::test]
+    async fn both_start_addresses_allow_the_script_they_send() {
+        let web = std::env::temp_dir().join(format!("dryad-web-{}", std::process::id()));
+        fs::create_dir_all(&web).unwrap();
+        let sent = "<script type=\"module\">\r\nrun()\r\n</script>";
+        fs::write(web.join("index.html"), sent).unwrap();
+        let mut found = vec![];
+        for path in ["/", "/index.html"] {
+            let request = Request::builder()
+                .uri(path)
+                .header(header::HOST, ADDRESS)
+                .body(Body::empty())
+                .unwrap();
+            let response = router(web.clone(), web.clone())
+                .oneshot(request)
+                .await
+                .unwrap();
+            let allowed = response.headers()[header::CONTENT_SECURITY_POLICY].clone();
+            let body = axum::body::to_bytes(response.into_body(), 1000)
+                .await
+                .unwrap();
+            found.push((allowed, String::from_utf8(body.to_vec()).unwrap()));
+        }
+        fs::remove_dir_all(&web).unwrap();
+        for (allowed, body) in found {
+            assert!(body.contains("run()") && allowed.to_str().unwrap().contains("'sha256-"));
+            assert_eq!(allowed.to_str().unwrap(), policy(&body));
+        }
     }
 
     #[test]

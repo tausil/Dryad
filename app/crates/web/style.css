@@ -33,6 +33,7 @@ main.open { grid-template-columns: minmax(0, 1fr) minmax(0, 46rem); }
 .list a { display: block; padding: 6px 0; }
 .message { padding: 24px; color: var(--soft); }
 
+.reader:focus { outline: 0; } /* focused by the app when a note opens; its links and buttons keep their ring */
 .reader { min-height: 0; overflow: auto; background: var(--surface); border-left: 1px solid var(--line); }
 .bar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 28px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--soft); }
 .links { margin: 18px 28px 0; padding: 12px 16px; background: var(--bg); border-radius: 8px; font-size: 14px; }

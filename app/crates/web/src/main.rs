@@ -2,7 +2,7 @@ mod map;
 
 use dryad_core::graph::{Graph, Kind, Node};
 use gloo_net::http::Request;
-use leptos::{ev, prelude::*, task::spawn_local};
+use leptos::{ev, prelude::*, task::spawn_local, wasm_bindgen::JsCast, web_sys::HtmlElement};
 use map::{Map, Scene};
 
 fn main() {
@@ -48,7 +48,20 @@ fn App() -> impl IntoView {
         RwSignal::new(String::new()),
         RwSignal::new(false),
     );
-    window_event_listener(ev::hashchange, move |_| chosen.set(hash()));
+    // Where the keyboard was before a note opened, so closing it can go back there.
+    let came_from = StoredValue::new_local(None::<HtmlElement>);
+    window_event_listener(ev::hashchange, move |_| {
+        let (was_open, id) = (!chosen.get_untracked().is_empty(), hash());
+        if !was_open && !id.is_empty() {
+            let active = document().active_element();
+            came_from.set_value(active.and_then(|e| e.dyn_into().ok()));
+        }
+        let closing = was_open && id.is_empty();
+        chosen.set(id);
+        if closing && let Some(e) = came_from.get_value() {
+            let _ = e.focus();
+        }
+    });
     window_event_listener(ev::keydown, move |e| {
         if e.key() == "Escape" {
             open("");
