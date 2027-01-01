@@ -1,0 +1,16 @@
+[package]
+name = "dryad-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+base64 = "0.22"
+dryad-core = { path = "../core" }
+sha2 = "0.10"
+tokio = { version = "1.55", features = ["macros", "net", "rt-multi-thread"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

@@ -1,0 +1,6 @@
+//! Turns the repo's Markdown files into a graph and readable pages.
+//! No browser, network or disk access here, so everything can be tested directly.
+
+pub mod graph;
+pub mod layout;
+pub mod render;

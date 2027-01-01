@@ -33,6 +33,7 @@ Things I could build from them: [ideas.md](ideas.md)
 
 ## Using this repo
 
+- **Graph view:** see the notes as a connected map on your laptop. See [app/README.md](app/README.md).
 - **Licences:** notes are CC BY-SA 4.0 and code is MIT. See [LICENSES.md](LICENSES.md).
 - **Credit:** the research belongs to its authors. See [ATTRIBUTION.md](ATTRIBUTION.md) and [references.bib](references.bib).
 - **Corrections and suggestions:** see [CONTRIBUTING.md](CONTRIBUTING.md).

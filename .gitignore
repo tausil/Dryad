@@ -3,3 +3,10 @@
 
 # Python cache
 __pycache__/
+
+# Rust build output
+/app/target/
+/app/crates/web/dist/
+
+# Private highlights and notes
+/annotations/
