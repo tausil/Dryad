@@ -5,9 +5,20 @@ use crate::{
     kind_name, open,
     pages::{Sheets, Tools, Viewer},
 };
-use dryad_core::graph::{Graph, Kind};
+use dryad_core::{
+    graph::{Edge, Graph, Kind, Node},
+    related::Found,
+};
 use gloo_net::http::Request;
 use leptos::{html::Aside, prelude::*, task::spawn_local};
+
+/// Where a search for connected papers stands.
+#[derive(Clone, PartialEq)]
+enum Hunt {
+    Ready,
+    Busy,
+    Done(String),
+}
 
 #[component]
 pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView {
@@ -20,12 +31,14 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
     let has_pdf = move || viewer.pages.with(|p| !p.is_empty());
     // A note that is still being fetched shows neither view, so the text does not flash first.
     let waiting = RwSignal::new(false);
+    let hunt = RwSignal::new(Hunt::Ready);
     let show_pdf = Memo::new(move |_| has_pdf() && !as_text.get());
 
     Effect::new(move || {
         let id = chosen.get();
         html.set(String::new());
         viewer.clear();
+        hunt.set(Hunt::Ready);
         if let Some(p) = pane.get() {
             let _ = p.focus();
         }
@@ -58,14 +71,28 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
         }
     });
 
-    let linked = move || links(&graph.get(), &chosen.get());
+    let linked = move || {
+        let kind = node().map(|n| n.kind);
+        let can_search = matches!(kind, Some(Kind::Paper | Kind::Unread));
+        let search = can_search.then(|| finder(graph, chosen, hunt));
+        links(&graph.get(), &chosen.get(), search)
+    };
     let unread = move || {
-        node().filter(|n| n.kind == Kind::Unread).map(|n| {
+        let outside = |n: &Node| matches!(n.kind, Kind::Unread | Kind::Found);
+        node().filter(outside).map(|n| {
+            let status = if n.kind == Kind::Unread {
+                "There is no study note for this paper yet."
+            } else {
+                "This is a suggestion from OpenAlex. Nobody has checked it. To keep it, copy its entry and paste it under a topic in README.md."
+            };
+            let entry = format!("- [{}]({})", n.title, n.url);
+            let keep = (n.kind == Kind::Found).then(|| view! { <Copy entry /> });
             view! {
                 <article>
                     <h1>{n.title}</h1>
-                    <p>"There is no study note for this paper yet."</p>
+                    <p>{status}</p>
                     <p><a href=n.url target="_blank" rel="noopener noreferrer">"Read the paper"</a></p>
+                    {keep}
                 </article>
             }
         })
@@ -113,8 +140,8 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
     }
 }
 
-/// Every node joined to this one, and why.
-fn links(g: &Graph, id: &str) -> Option<AnyView> {
+/// Every node joined to this one and why, with a way to search for more.
+fn links(g: &Graph, id: &str, search: Option<AnyView>) -> Option<AnyView> {
     let title = |id: &str| {
         let found = g.nodes.iter().find(|n| n.id == id);
         found.map(|n| n.title.clone()).unwrap_or_default()
@@ -128,7 +155,96 @@ fn links(g: &Graph, id: &str) -> Option<AnyView> {
             view! { <li><a href=format!("#{other}")>{title(other)}</a><span>{e.why.clone()}</span></li> }
         })
         .collect();
-    (!items.is_empty()).then(|| {
-        view! { <nav class="links" aria-label="Connections"><h2>"Connected to"</h2><ul>{items}</ul></nav> }.into_any()
-    })
+    if items.is_empty() && search.is_none() {
+        return None;
+    }
+    let heading = (!items.is_empty()).then(|| view! { <h2>"Connected to"</h2> });
+    Some(view! { <nav class="links" aria-label="Connections">{heading}<ul>{items}</ul>{search}</nav> }.into_any())
+}
+
+/// The button that asks OpenAlex for connected papers and adds them to the map.
+fn finder(graph: RwSignal<Graph>, chosen: RwSignal<String>, hunt: RwSignal<Hunt>) -> AnyView {
+    let search = move |_| {
+        if hunt.get_untracked() == Hunt::Busy {
+            return;
+        }
+        hunt.set(Hunt::Busy);
+        let id = chosen.get_untracked();
+        spawn_local(async move {
+            let said = match Request::get(&format!("/api/related/{id}")).send().await {
+                Ok(r) if r.ok() => {
+                    let found: Vec<Found> = r.json().await.unwrap_or_default();
+                    let none = found.is_empty();
+                    let count = graph.try_update(|g| add(g, &id, found)).unwrap_or(0);
+                    match count {
+                        0 if none => "No close papers found.".to_string(),
+                        0 => "These suggestions are already on the map.".to_string(),
+                        1 => "Added 1 suggestion to the map.".to_string(),
+                        n => format!("Added {n} suggestions to the map."),
+                    }
+                }
+                Ok(r) => r.text().await.unwrap_or_default(),
+                Err(_) => "The Dryad server did not answer. Check that it is still running.".into(),
+            };
+            if chosen.get_untracked() == id {
+                hunt.set(Hunt::Done(said));
+            }
+        });
+    };
+    view! {
+        <div class="find">
+            <button aria-disabled=move || (hunt.get() == Hunt::Busy).to_string() on:click=search>"Find connected papers"</button>
+            <p role="status">{move || match hunt.get() {
+                Hunt::Ready => "Sends only this paper's public identifiers to OpenAlex.".to_string(),
+                Hunt::Busy => "Searching OpenAlex".to_string(),
+                Hunt::Done(said) => said,
+            }}</p>
+        </div>
+    }
+    .into_any()
+}
+
+/// Put suggestions on the map beside their paper. They last until the page is reloaded.
+/// Returns how many were new.
+fn add(g: &mut Graph, id: &str, found: Vec<Found>) -> usize {
+    let before = g.edges.len();
+    let topic = g.nodes.iter().find(|n| n.id == id);
+    let topic = topic.map(|n| n.topic.clone()).unwrap_or_default();
+    for f in found {
+        if g.edges.iter().any(|e| e.from == f.id && e.to == id) {
+            continue;
+        }
+        g.edges.push(Edge {
+            from: f.id.clone(),
+            to: id.into(),
+            why: f.why,
+        });
+        if !g.nodes.iter().any(|n| n.id == f.id) {
+            g.nodes.push(Node {
+                id: f.id,
+                title: f.title,
+                kind: Kind::Found,
+                topic: topic.clone(),
+                url: f.url,
+            });
+        }
+    }
+    g.edges.len() - before
+}
+
+#[component]
+fn Copy(entry: String) -> impl IntoView {
+    let said = RwSignal::new("");
+    let copy = move |_| {
+        let writing = window().navigator().clipboard().write_text(&entry);
+        spawn_local(async move {
+            let ok = wasm_bindgen_futures::JsFuture::from(writing).await.is_ok();
+            said.set(if ok {
+                "Copied."
+            } else {
+                "The browser blocked copying."
+            });
+        });
+    };
+    view! { <div class="find"><button on:click=copy>"Copy README entry"</button><p role="status">{said}</p></div> }
 }

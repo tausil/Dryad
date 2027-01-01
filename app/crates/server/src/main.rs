@@ -1,5 +1,6 @@
 //! Serves the app and the notes to this laptop only. Read-only for now.
 
+mod openalex;
 mod pdf;
 
 use axum::{
@@ -11,12 +12,16 @@ use axum::{
     routing::get,
 };
 use base64::prelude::*;
-use dryad_core::graph::{self, Files, Graph};
+use dryad_core::{
+    graph::{self, Files, Graph},
+    related::{self, Found},
+};
 use sha2::{Digest, Sha256};
 use std::{
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Mutex},
 };
 
 const ADDRESS: &str = "127.0.0.1:4747";
@@ -37,6 +42,8 @@ async fn main() {
 struct Dirs {
     repo: PathBuf,
     web: PathBuf,
+    /// Searches already made since the server started, by paper.
+    found: Mutex<HashMap<String, Vec<Found>>>,
 }
 
 fn router(repo: PathBuf, web: PathBuf) -> Router {
@@ -44,12 +51,17 @@ fn router(repo: PathBuf, web: PathBuf) -> Router {
         .route("/api/graph", get(graph_json))
         .route("/api/page/{*id}", get(page))
         .route("/files/{*path}", get(figure))
+        .route("/api/related/{*id}", get(related_papers))
         .route("/api/pdf/{*id}", get(pdf_text))
         .route("/page/{number}/{*id}", get(pdf_page))
         .route("/pdf/{*id}", get(pdf_file))
         .fallback(get(web_file))
         .layer(middleware::from_fn(guard))
-        .with_state(Arc::new(Dirs { repo, web }))
+        .with_state(Arc::new(Dirs {
+            repo,
+            web,
+            found: Mutex::default(),
+        }))
 }
 
 /// Only answer requests addressed to this laptop, so another website cannot reach the
@@ -123,11 +135,42 @@ async fn figure(State(dirs): State<Arc<Dirs>>, UrlPath(path): UrlPath<String>) -
     }
 }
 
+/// Papers close to one in the library, or a sentence saying why there are none.
+async fn related_papers(State(dirs): State<Arc<Dirs>>, UrlPath(id): UrlPath<String>) -> Response {
+    let g = graph::build(&notes(&dirs.repo));
+    let Some(node) = g.nodes.iter().find(|n| n.id == id) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let saved = dirs.found.lock().ok().and_then(|f| f.get(&id).cloned());
+    if let Some(found) = saved {
+        return Json(found).into_response();
+    }
+    let url = node.url.clone();
+    let known = g.nodes.iter().flat_map(|n| [&n.title, &n.url]);
+    let known: Vec<String> = known.cloned().collect();
+    let search = move || {
+        let (paper, others) = openalex::near(&url)?;
+        Ok(related::rank(&paper, others, &known))
+    };
+    let answer: Result<Vec<Found>, String> = tokio::task::spawn_blocking(search)
+        .await
+        .unwrap_or_else(|_| Err("The search stopped unexpectedly. Try again.".into()));
+    match answer {
+        Ok(found) => {
+            if let Ok(mut all) = dirs.found.lock() {
+                all.insert(id, found.clone());
+            }
+            Json(found).into_response()
+        }
+        Err(why) => (StatusCode::BAD_GATEWAY, why).into_response(),
+    }
+}
+
 /// The built PDF of a study note. The name may hold only letters, digits and hyphens, so no
 /// other folder can be reached.
 fn pdf_of(repo: &Path, id: &str) -> Option<PathBuf> {
     let name = id.strip_prefix("papers/")?;
-    let safe = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    let safe = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
     let note = repo.join("papers").join(name).with_extension("md");
     let pdf = note.with_extension("pdf");
     (safe && note.is_file() && pdf.is_file()).then_some(pdf)
@@ -277,12 +320,27 @@ mod tests {
             "/pdf/papers/../../private",
             "/pdf/papers%2f..%2f..%2fprivate",
             "/page/1/ideas/1",
+            "/api/related/https://arxiv.org/abs/0000.00000",
             "/api/pdf/README",
             "/..%2f..%2fCargo.toml",
             "/%2e%2e/src/index.html",
         ] {
             assert_eq!(status(ADDRESS, path).await, StatusCode::NOT_FOUND, "{path}");
         }
+    }
+
+    #[test]
+    fn opens_only_pdfs_inside_the_papers_folder() {
+        let repo = std::env::temp_dir().join(format!("dryad-pdf-{}", std::process::id()));
+        fs::create_dir_all(repo.join("papers")).unwrap();
+        for name in ["papers", "papers/a", "private"] {
+            fs::write(repo.join(name).with_extension("md"), "x").unwrap();
+            fs::write(repo.join(name).with_extension("pdf"), "x").unwrap();
+        }
+        let ids = ["papers/a", "papers/", "papers/../private"];
+        let found = ids.map(|id| pdf_of(&repo, id).is_some());
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(found, [true, false, false]);
     }
 
     #[tokio::test]

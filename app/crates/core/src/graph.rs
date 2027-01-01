@@ -7,6 +7,8 @@ pub enum Kind {
     Unread,
     Concept,
     Idea,
+    /// Found online, not part of the library.
+    Found,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

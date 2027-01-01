@@ -29,12 +29,20 @@ You need [Rust](https://rustup.rs) with the `wasm32-unknown-unknown` target, and
 - **Links**, beside the page pictures, lists what the note connects to and why.
 - Escape closes the note.
 
+## Find connected papers
+
+1. Open a paper and choose **Links**. A paper without a note shows the button straight away.
+2. Press **Find connected papers**. Up to eight suggestions join the map, each with its reason.
+3. Open a suggestion to read the paper or copy its entry for `README.md`. Suggestions you do not add are gone after a reload.
+
+This needs the internet. It sends the paper's public identifiers to [OpenAlex](https://openalex.org), and nothing from your notes. No account or key is needed, but there is a free daily limit.
+
 ## How it fits together
 
 | Folder | Job |
 |---|---|
 | `crates/core` | reads the Markdown, builds the graph, places the nodes, makes safe HTML, finds the lines of text in a PDF |
-| `crates/server` | sends notes, figures and PDF pages to the browser, on this laptop only |
+| `crates/server` | sends notes, figures and PDF pages to the browser, on this laptop only, and asks OpenAlex for connected papers |
 | `crates/web` | the map and reader, compiled to WebAssembly |
 
 The sky behind the map is drawn by `crates/web/scene.py`. Run it after changing it, and it rewrites `scene.html`.
@@ -46,6 +54,7 @@ The sky behind the map is drawn by `crates/web/scene.py`. Run it after changing 
 | Paper | an entry in `README.md`, filled in once it links a study note |
 | Idea | a numbered section in `ideas.md` |
 | Concept | a file in `concepts/` |
+| Suggested paper | a search of OpenAlex |
 | Line, and its reason | a link in an idea or concept. The reason is the text after a label such as `(Read).`, or the whole line if there is no label |
 
 ## Check it
