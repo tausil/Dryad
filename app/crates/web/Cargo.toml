@@ -13,4 +13,4 @@ leptos = { version = "0.8.23", features = ["csr"] }
 serde = "1"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["CanvasRenderingContext2d", "Clipboard", "DomRect", "DomRectList", "DomTokenList", "FontFaceSet", "HtmlCanvasElement", "HtmlTextAreaElement", "Location", "MediaQueryList", "Navigator", "Path2d", "PointerEvent", "Range", "ScrollIntoViewOptions", "ScrollLogicalPosition", "Selection", "Storage", "TextMetrics", "TreeWalker", "WheelEvent"] }
+web-sys = { version = "0.3", features = ["AbortSignal", "CanvasRenderingContext2d", "Clipboard", "DomRect", "DomRectList", "DomTokenList", "FontFaceSet", "HtmlCanvasElement", "HtmlTextAreaElement", "Location", "MediaQueryList", "Navigator", "Path2d", "PointerEvent", "Range", "ScrollIntoViewOptions", "ScrollLogicalPosition", "Selection", "Storage", "TextMetrics", "TreeWalker", "WheelEvent"] }

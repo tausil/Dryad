@@ -561,7 +561,10 @@ async fn put<T: serde::Serialize, O: serde::de::DeserializeOwned>(
     let lost = || {
         "The Dryad server did not answer, so this is not saved yet. Keep this page open and start the server.".to_string()
     };
-    let request = Request::put(url).json(change).map_err(|_| lost())?;
+    // A server that never answers must not look like a save still under way.
+    let limit = web_sys::AbortSignal::timeout_with_u32(10_000);
+    let request = Request::put(url).abort_signal(Some(&limit));
+    let request = request.json(change).map_err(|_| lost())?;
     let reply = request.send().await.map_err(|_| lost())?;
     match reply.status() {
         204 => Ok(None),
