@@ -1,0 +1,13 @@
+\begin{tikzpicture}[fig,x=.262cm]
+\foreach \x/\c/\t in {0/blue/Exact,5/orange/Wrong,10.6/rule/Deferred}{
+  \fill[\c,rounded corners=1pt] (\x,.72) rectangle +(.9,.24); \node[line,anchor=west] at (\x+.9,.84) {\t};}
+\foreach \n/\a/\w/\h [count=\i from 0] in {Replay its own commands/15/5/4,Check the command/13/2/9,Check and defer if unclear/12/0/12,Require final agreement/14/0/10,Agreement plus wording/15/0/9}{
+ \begin{scope}[yshift=-\i*.68cm]
+  \node[line,anchor=east] at (-.4,0) {\n};
+  \fill[blue] (0,-.2) rectangle (\a,.2); \node[white,font=\figfont\footnotesize\bfseries] at (\a/2,0) {\a};
+  \ifnum\w>0 \fill[orange] (\a,-.2) rectangle (\a+\w,.2); \node[font=\figfont\footnotesize\bfseries] at (\a+\w/2,0) {\w};\fi
+  \fill[rule] (\a+\w,-.2) rectangle (24,.2); \node at (\a/2+\w/2+12,0) {\h};
+  \draw[white,line width=1.5pt,line cap=butt] (\a,-.21)--(\a,.21) (\a+\w,-.21)--(\a+\w,.21);
+ \end{scope}}
+\node[sub,anchor=west] at (-.3,-3.3) {Number of histories, out of 24};
+\end{tikzpicture}

@@ -1,2 +1,5 @@
 # Papers stay local; see README.md for links
 *.pdf
+
+# Python cache
+__pycache__/
