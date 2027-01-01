@@ -1,0 +1,25 @@
+# Dryad
+
+Research papers I'm reading. The PDFs aren't stored here; each title links to its arXiv page.
+
+## Agents
+
+- [What Must an Agent Remember to Undo Its Work?](https://arxiv.org/abs/2612.48887)
+  Tianyi Huang, Christopher Gao, Suri Li, Derek Li, Jason Li (2026)
+
+## Protein design
+
+- [A Fold Within a Fold: Protecting Sensitive Biomolecular Designs via Protein Steganography](https://arxiv.org/abs/2612.32021)
+  Lixin Chen, Jiale Zhou, Xun Lin, Zhenchao Tang, Yidong Song, Yizhong Liu, Zitong Yu, Yefeng Zheng (2026)
+- [Benchmarking Agentic Protein Design across Model Development and Candidate Screening](https://arxiv.org/abs/2612.18048)
+  Junde Xu, Yuansheng Huang, Haodong Li, et al. (2026)
+
+## Security
+
+- [Detecting Misuse of Security APIs: A Systematic Review](https://arxiv.org/abs/2306.08869)
+  Zahra Mousavi, Chadni Islam, Muhammad Ali Babar, Alsharif Abuadbba, Kristen Moore (2023, revised 2025)
+
+## Digital twins and AR
+
+- [A Field-Validated Framework Integrating Digital Twins and Augmented Reality for Pedestrian Blind-Spot Safety Assistance](https://arxiv.org/abs/2612.46748)
+  Tao Yu, Kaito Morita, Kei Sakaguchi, Firooz B. Saghezchi, Haris Gacanin (2026)
