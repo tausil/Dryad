@@ -30,7 +30,7 @@ fn shows_every_paper_and_idea() {
     let count = |k| g.nodes.iter().filter(|n| n.kind == k).count();
     assert_eq!(
         (count(Kind::Paper), count(Kind::Unread), count(Kind::Idea)),
-        (2, 3, 5)
+        (2, 3, 6)
     );
     let undo = g
         .nodes
@@ -46,7 +46,7 @@ fn shows_every_paper_and_idea() {
 #[test]
 fn every_edge_joins_real_nodes_and_says_why() {
     let g = graph::build(&repo());
-    assert_eq!(g.edges.len(), 6, "{:#?}", g.edges);
+    assert_eq!(g.edges.len(), 7, "{:#?}", g.edges);
     for e in &g.edges {
         assert!(
             g.nodes.iter().any(|n| n.id == e.from) && g.nodes.iter().any(|n| n.id == e.to),
