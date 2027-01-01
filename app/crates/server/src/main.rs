@@ -1,5 +1,7 @@
 //! Serves the app and the notes to this laptop only. Read-only for now.
 
+mod pdf;
+
 use axum::{
     Json, Router,
     extract::{Path as UrlPath, Request, State},
@@ -42,6 +44,9 @@ fn router(repo: PathBuf, web: PathBuf) -> Router {
         .route("/api/graph", get(graph_json))
         .route("/api/page/{*id}", get(page))
         .route("/files/{*path}", get(figure))
+        .route("/api/pdf/{*id}", get(pdf_text))
+        .route("/page/{number}/{*id}", get(pdf_page))
+        .route("/pdf/{*id}", get(pdf_file))
         .fallback(get(web_file))
         .layer(middleware::from_fn(guard))
         .with_state(Arc::new(Dirs { repo, web }))
@@ -118,6 +123,39 @@ async fn figure(State(dirs): State<Arc<Dirs>>, UrlPath(path): UrlPath<String>) -
     }
 }
 
+/// The built PDF of a study note. Only notes that exist are accepted, so no other file can be asked for.
+fn pdf_of(repo: &Path, id: &str) -> Option<PathBuf> {
+    (id.starts_with("papers/") && graph::page(&notes(repo), id).is_some())
+        .then(|| repo.join(format!("{id}.pdf")))
+        .filter(|pdf| pdf.is_file())
+}
+
+async fn pdf_text(State(dirs): State<Arc<Dirs>>, UrlPath(id): UrlPath<String>) -> Response {
+    let work = move || pdf::text(&pdf_of(&dirs.repo, &id)?);
+    match tokio::task::spawn_blocking(work).await {
+        Ok(Some(pages)) => Json(pages).into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn pdf_page(
+    State(dirs): State<Arc<Dirs>>,
+    UrlPath((number, id)): UrlPath<(u32, String)>,
+) -> Response {
+    let work = move || pdf::picture(&pdf_of(&dirs.repo, &id)?, number);
+    match tokio::task::spawn_blocking(work).await {
+        Ok(Some(png)) => ([(header::CONTENT_TYPE, "image/png")], png).into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn pdf_file(State(dirs): State<Arc<Dirs>>, UrlPath(id): UrlPath<String>) -> Response {
+    match pdf_of(&dirs.repo, &id).and_then(|pdf| fs::read(pdf).ok()) {
+        Some(bytes) => ([(header::CONTENT_TYPE, "application/pdf")], bytes).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 async fn web_file(State(dirs): State<Arc<Dirs>>, request: Request) -> Response {
     match request.uri().path().trim_start_matches('/') {
         "" | "index.html" => match fs::read_to_string(dirs.web.join("index.html")) {
@@ -147,6 +185,7 @@ fn file(root: &Path, path: &str) -> Response {
         Some("css") => "text/css",
         Some("wasm") => "application/wasm",
         Some("png") => "image/png",
+        Some("woff2") => "font/woff2",
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
     let found = root.canonicalize().and_then(|root| {
@@ -230,6 +269,12 @@ mod tests {
             "/files/papers/figures/../../AGENTS.md",
             "/files/papers/figures/%2e%2e/%2e%2e/.git/config",
             "/files/papers/agent-undo.pdf",
+            "/pdf/Detecting%20Misuse%20of%20Security%20APIs",
+            "/pdf/papers/missing",
+            "/pdf/papers/../../private",
+            "/pdf/papers%2f..%2f..%2fprivate",
+            "/page/1/ideas/1",
+            "/api/pdf/README",
             "/..%2f..%2fCargo.toml",
             "/%2e%2e/src/index.html",
         ] {
