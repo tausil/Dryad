@@ -366,6 +366,7 @@ dependencies = [
  "gloo-net 0.8.0",
  "leptos",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
 ]
 

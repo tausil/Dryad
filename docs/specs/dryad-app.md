@@ -7,7 +7,7 @@ Status: approved 1 January 2027. Step 1 is being built. Items marked **(call)** 
 
 ## Why
 
-Reading papers is only useful if the ideas stay and connect. Dryad should show the owner's knowledge as a graph, open any note from it, and let them mark it up like paper. The goal is to learn well and find things to build or propose in 2027.
+Notes in separate files do not show how one paper relates to another, or which ideas came from it. Dryad should show the owner's knowledge as a graph, open any note from it, and let them mark it up like paper. The goal is to learn well and find things to build or propose in 2027.
 
 ## Goals
 
@@ -32,24 +32,19 @@ Accounts, editing from a phone, cloud sync, several users, built-in AI, and edit
 |---|---|---|
 | A. TypeScript + Svelte | ready-made graph and highlighting libraries | does not teach Rust |
 | **B. Rust + WebAssembly (chosen by the owner)** | one language throughout, strong types, real Rust experience | graph view, highlighting and drawing are our own code, so it is slower to build |
-| C. Blood | new and interesting | pre-alpha, days old |
+| C. Blood | the owner was curious about it | pre-alpha, days old |
 
 Consequence of B: we write the graph view and highlighter ourselves, and keep each one small. Browsers still need a thin layer of generated JavaScript to start WebAssembly. We write none by hand.
 
 ## What it looks like
 
-```
-┌ DRYAD ── search ────── AI · AR · Security · Protein ─┐
-│                              │ Agent Undo   reading  │
-│   ● agent undo ── ★ idea 1   │ ───────────────────── │
-│       │                      │ ...keeps every        │
-│       └──── ★ idea 2         │ [operation that fits] │
-│               │              │   └ note: like git?   │
-│         ○ security APIs      │                       │
-│                              │ highlight  note  draw │
-└──────────────────────────────┴───────────────────────┘
- ● paper with a note  ○ paper not read  ◆ concept  ★ idea
-```
+The page is a travel poster: a blue sky with a globe, clouds, wind turbines and a library, inside a white frame. Nothing in the picture carries information, so it can be changed freely.
+
+- **Signpost:** each topic is a road sign. Choosing one fades the rest of the map.
+- **Map:** a blue sign with a page is a paper with a note, a white one is a paper to read, and a green block is an idea to build. The key in the bottom left counts them.
+- **Study note:** opens as a PDF viewer with page pictures, page number, zoom, print and download. A switch shows the same note as text, with the quiz and equations.
+- **Idea:** opens beside the map, so its connections stay visible.
+- **Motion:** the plane, clouds and turbines move slowly. They stop while a note is open, when paused, and for people who ask their system for less motion.
 
 - Hovering a line shows the reason for the connection.
 - Selecting a node fades everything not connected to it.
@@ -101,6 +96,7 @@ Drawings are strokes attached to a section. The reading column has a fixed width
 - It can write only to `annotations/` and the "In my own words" section of a note.
 - Saving writes a temporary file, then swaps it in. If the file changed on disk meanwhile, the app shows both versions instead of overwriting.
 - HTML inside notes is cleaned before display.
+- PDF pages are made only for notes that exist, so the address cannot be used to open another file.
 - The app never runs git. Commits stay a separate, deliberate step.
 - **Annotations are private.** `annotations/` is ignored by git, so it stays on this laptop and GitHub does not back it up. The app says so beside the save status.
 
@@ -115,10 +111,16 @@ Drawings are strokes attached to a section. The reading column has a fixed width
 
 Each step is usable by itself and is approved before the next one starts.
 
-1. **Graph and reader.** Done when all five papers and five ideas appear, clicking one opens it, and the agent undo note shows its figures and equations correctly.
+1. **Graph and reader.** Done when every paper and idea appears, clicking one opens it, and the agent undo note shows its figures and equations correctly.
 2. **Highlight and write.** Done when highlights survive a restart and an edit elsewhere in the note, and an edited quote lands in "unplaced".
 3. **Draw.** Done when strokes survive a restart and stay aligned after resizing the window.
 4. **Read-only public site.** The same app without saving, on GitHub Pages.
+
+### Proposed: find connected papers
+
+Not approved yet. For each paper in the library, ask [OpenAlex](https://openalex.org) which papers cite it, then rank them by how many references they share with it. A trial on 1 January 2027 with the security note put two studies of AI assistants and security APIs first, each sharing 13 of its 63 references. OpenAlex's own "related" list shared at most 4. Semantic Scholar's first five suggestions were general web security papers.
+
+Suggestions would appear as faint nodes with the reason, such as "cites this and shares 13 references". Nothing joins the library until the owner adds it. Only paper identifiers would be sent, never notes or highlights.
 
 Later ideas, not planned: spaced quiz review, reading suggestions, and trying Blood for the graph layout.
 
@@ -127,7 +129,7 @@ Later ideas, not planned: spaced quiz review, reading suggestions, and trying Bl
 - `core`: automated tests written first, run against the real notes in this repo.
 - `server`: tests for blocked paths, requests from other sites, and files changed during a save.
 - `web`: a browser check of each "done when" line above, with screenshots.
-- Speed target: smooth movement with 500 nodes. The repo has 10 today.
+- Speed target: smooth movement with 500 nodes. The repo has 11 today.
 
 ## Needs before starting
 

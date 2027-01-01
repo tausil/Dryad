@@ -3,10 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1930" media="(prefers-color-scheme: dark)" />
     <title>DRYAD</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 12L8 4l5 6' fill='none' stroke='%23808a96' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='4' r='3' fill='%23257de0'/%3E%3Ccircle cx='4' cy='12' r='2.5' fill='%23f47230'/%3E%3Ccircle cx='13' cy='10' r='2.5' fill='%2300b894'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 28 28' fill='none' stroke-width='3.6'%3E%3Cpath d='M16 18.6V29M16 25.4C18.8 25.4 20.6 23.9 21.2 21.6' stroke='%231677e0' stroke-linecap='round'/%3E%3Cpath d='M17.46 9.34A7 7 0 1 1 13.65 5.1' stroke='%231677e0'/%3E%3Cpath d='M14.54 13.66A7 7 0 1 1 18.35 17.9' stroke='%236fb80f'/%3E%3C/svg%3E" />
+    <link rel="preload" href="/fonts/saira-italic.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/saira.woff2" as="font" type="font/woff2" crossorigin />
+    <link data-trunk rel="copy-dir" href="fonts" />
     <link data-trunk rel="css" href="style.css" />
     <link data-trunk rel="rust" data-wasm-opt="0" />
   </head>
-  <body></body>
+  <body>
+    <link data-trunk rel="inline" type="html" href="scene.html" />
+    <div id="loader" role="status"><i></i><i></i><span>Loading the notes</span></div>
+  </body>
 </html>
