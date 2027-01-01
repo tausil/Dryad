@@ -4,4 +4,5 @@
 pub mod graph;
 pub mod layout;
 pub mod pdf;
+pub mod related;
 pub mod render;

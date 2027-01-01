@@ -29,6 +29,10 @@ Other papers that support an idea are linked where they are used in [ideas.md](i
 
 Both are used under the SIL Open Font License 1.1. The licence texts are in [app/crates/web/fonts](app/crates/web/fonts).
 
+## Data
+
+Suggested papers come from [OpenAlex](https://openalex.org), which shares its data under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
 ## AI assistance
 
 Notes and figures are drafted with AI assistance and checked against the paper, including by a second model. "In my own words" sections are written only by the repo owner.

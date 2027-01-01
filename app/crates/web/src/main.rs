@@ -189,6 +189,7 @@ fn kind_name(k: Kind) -> &'static str {
         Kind::Unread => "Paper, not read yet",
         Kind::Concept => "Concept",
         Kind::Idea => "Idea",
+        Kind::Found => "Suggested paper",
     }
 }
 

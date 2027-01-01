@@ -59,6 +59,33 @@ impl Scene {
         }
     }
 
+    /// Start from where the nodes already are, so adding some does not reshuffle the map.
+    fn keeping(mut self, old: &Scene) -> Self {
+        let was = |id: &str| {
+            let i = old.graph.nodes.iter().position(|n| n.id == id)?;
+            Some(old.layout.pos[i])
+        };
+        let before: Vec<_> = self.graph.nodes.iter().map(|n| was(&n.id)).collect();
+        for (i, place) in before.iter().enumerate() {
+            let beside = |&(a, b): &(usize, usize)| {
+                let other = if a == i { b } else { a };
+                before[other].filter(|_| a == i || b == i)
+            };
+            if let Some(p) = place {
+                self.layout.pos[i] = *p;
+            } else if let Some(p) = self.edges.iter().find_map(beside) {
+                // Fan new nodes out around the one they belong to.
+                let turn = i as f64 * 2.4;
+                self.layout.pos[i] = (p.0 + 90.0 * turn.cos(), p.1 + 90.0 * turn.sin());
+            }
+        }
+        if before.iter().any(Option::is_some) {
+            (self.scale, self.shift) = (old.scale, old.shift);
+            (self.auto, self.placed) = (old.auto, old.placed);
+        }
+        self
+    }
+
     fn to_screen(&self, p: (f64, f64)) -> (f64, f64) {
         (
             p.0 * self.scale + self.shift.0,
@@ -286,6 +313,7 @@ fn symbol(kind: Kind) -> Vec<(&'static str, &'static str, &'static str)> {
                 NAVY,
             ),
         ],
+        Kind::Found => vec![(SIGN, "#d9effb", BLUE), ("M12 7v10M7 12h10", NONE, BLUE)],
         // A block: something to build.
         Kind::Idea => vec![
             ("M12 1l9.5 5.5v11L12 23l-9.5-5.5v-11z", "#b9e92c", NAVY),
@@ -349,11 +377,12 @@ fn free(width: f64, height: f64) -> (f64, f64, f64, f64) {
 }
 
 /// Every kind, in reading order, with its name in the key and the list.
-pub const KINDS: [(Kind, &str); 4] = [
+pub const KINDS: [(Kind, &str); 5] = [
     (Kind::Paper, "Study notes"),
     (Kind::Unread, "To read"),
     (Kind::Concept, "Concepts"),
     (Kind::Idea, "Ideas"),
+    (Kind::Found, "Suggested"),
 ];
 
 #[component]
@@ -373,7 +402,7 @@ pub fn Map(
     Effect::new(move || {
         let g = graph.get();
         if scene.with_value(|s| s.graph != g) {
-            scene.set_value(Scene::new(g));
+            scene.update_value(|old| *old = Scene::new(g).keeping(old));
         }
         animate(scene, canvas, chosen, search, topic);
     });

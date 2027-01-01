@@ -41,7 +41,7 @@ Consequence of B: we write the graph view and highlighter ourselves, and keep ea
 The page is a travel poster: a blue sky with a globe, clouds, wind turbines and a library, inside a white frame. Nothing in the picture carries information, so it can be changed freely.
 
 - **Signpost:** each topic is a road sign. Choosing one fades the rest of the map.
-- **Map:** a blue sign with a page is a paper with a note, a white one is a paper to read, and a green block is an idea to build. The key in the bottom left counts them.
+- **Map:** a blue sign with a page is a paper with a note, a white one is a paper to read, and a green block is an idea to build. A pale sign with a plus is a suggested paper. The key in the bottom left counts them.
 - **Study note:** opens as a PDF viewer with page pictures, page number, zoom, print and download. A switch shows the same note as text, with the quiz and equations.
 - **Idea:** opens beside the map, so its connections stay visible.
 - **Motion:** the plane, clouds and turbines move slowly. They stop while a note is open, when paused, and for people who ask their system for less motion.
@@ -65,7 +65,7 @@ Code lives in `app/`, as three Rust crates **(call)**:
 | Crate | Job |
 |---|---|
 | `core` | read notes, build the graph, match highlights to text. No browser or network code, so it is easy to test |
-| `server` | serve the app, read and save files |
+| `server` | serve the app, read and save files, ask OpenAlex for connected papers |
 | `web` | graph, reader, highlighter and drawing |
 
 Libraries **(call)**: Leptos 0.8 and Trunk for the web part, Axum for the server, pulldown-cmark for Markdown, pulldown-latex for equations. Raw HTML in notes is escaped except for the quiz tags, so no cleaning library is needed. All are released versions. The graph layout is our own small force simulation drawn on a canvas.
@@ -80,6 +80,7 @@ Existing files stay the source of truth. There is no database.
 | Papers not read yet | entries in `README.md` without a note |
 | Concepts | `concepts/*.md` |
 | Ideas | numbered sections in `ideas.md` |
+| Suggested papers | OpenAlex, until the page is reloaded |
 | Connections | links in ideas and concepts, with the sentence after the link as the reason |
 
 The first design had a separate `yokes.toml` for reasons. It was dropped because `ideas.md` already gives a reason beside every link.
@@ -97,6 +98,7 @@ Drawings are strokes attached to a section. The reading column has a fixed width
 - Saving writes a temporary file, then swaps it in. If the file changed on disk meanwhile, the app shows both versions instead of overwriting.
 - HTML inside notes is cleaned before display.
 - PDF pages are made only for notes that exist, so the address cannot be used to open another file.
+- Searching for connected papers is the only time the app uses the internet, and only when the button is pressed. It sends the paper's arXiv number and OpenAlex's own numbers for the paper and its sources. Notes, highlights and names are never sent.
 - The app never runs git. Commits stay a separate, deliberate step.
 - **Annotations are private.** `annotations/` is ignored by git, so it stays on this laptop and GitHub does not back it up. The app says so beside the save status.
 
@@ -116,11 +118,16 @@ Each step is usable by itself and is approved before the next one starts.
 3. **Draw.** Done when strokes survive a restart and stay aligned after resizing the window.
 4. **Read-only public site.** The same app without saving, on GitHub Pages.
 
-### Proposed: find connected papers
+### Added to step 1: find connected papers
 
-Not approved yet. For each paper in the library, ask [OpenAlex](https://openalex.org) which papers cite it, then rank them by how many references they share with it. A trial on 1 January 2027 with the security note put two studies of AI assistants and security APIs first, each sharing 13 of its 63 references. OpenAlex's own "related" list shared at most 4. Semantic Scholar's first five suggestions were general web security papers.
+Built on 1 January 2027, after the owner approved it. A button on each paper asks [OpenAlex](https://openalex.org) for papers that cite it and papers published since 2022 that use the same sources.
 
-Suggestions would appear as faint nodes with the reason, such as "cites this and shares 13 references". Nothing joins the library until the owner adds it. Only paper identifiers would be sent, never notes or highlights.
+- **Order:** papers that cite this one or share at least three sources come first. Within that group, sharing more sources ranks higher, and a long reference list counts against a paper so that surveys do not always win. At most eight are shown.
+- **Reason:** each suggestion says why it is there, such as "Shares 13 of its 63 sources".
+- **Keeping one:** suggestions disappear when the page is reloaded. To keep one, the owner copies its entry and pastes it into `README.md`. The app does not write it.
+- **Limits:** it works only for papers with an arXiv link that OpenAlex already lists. A shared source shows a related topic, not a good paper.
+
+OpenAlex was chosen after a trial with the security note. Its citation data put two studies of AI assistants and security APIs first, each sharing 13 of the 63 sources. Its own "related" list shared at most 4, and Semantic Scholar's first five suggestions were general web security papers.
 
 Later ideas, not planned: spaced quiz review, reading suggestions, and trying Blood for the graph layout.
 
