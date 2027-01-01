@@ -243,7 +243,7 @@ Throughout, **exact** means the repaired workbook matches the correct one comple
 
 **What it means.** Most of the benefit comes from a simple change: compare *results*, not *explanations*.
 
-**How sure is this?** The gain from 5 to 19 is 14 of 32, or 43.8 percentage points, with a 95% interval of 25.0 to 62.5 (p. 4). The interval comes from a *bootstrap*: imagine redrawing the 16 families of histories at random, with repeats allowed, work out the gain for each possible draw, and take the middle 95% (p. 11). It is wide because 16 families is a small number, but it stays well above zero.
+**How sure is this?** The gain from 5 to 19 is 14 of 32, or 43.8 percentage points, with a 95% interval of 25.0 to 62.5 (p. 4). The interval comes from a *bootstrap*: imagine redrawing the 16 families of histories at random, with repeats allowed, work out the gain for each possible draw, and take the middle 95% (p. 11). It stays well above zero. It is wide probably because 16 families is a small number (my take).
 
 ### Did asking questions help?
 
@@ -259,7 +259,7 @@ Throughout, **exact** means the repaired workbook matches the correct one comple
 
 **What they found,** when the operation was saved at sign-off:
 
-| Commit when | Exact | Wrong |
+| Commit when | Exact, of 96 | Wrong, of 96 |
 |---|---|---|
 | Few operations fit each edit | 69 | 6 |
 | Two-thirds support each next step | 70 | 1 |
@@ -306,7 +306,7 @@ Throughout, **exact** means the repaired workbook matches the correct one comple
 
 **Checking against a second workbook.** When a record learned from one workbook also worked on a second, it was exact on a third 87.4% of the time. When it failed the second, only 9.6% (p. 14, Figure B.1). A second example is a strong test of whether the meaning was understood.
 
-**Arithmetic problems.** The system had to find the calculation behind an answer, then use it on changed numbers. With only the original answer, 841 of 1,000 problems were right on every change. One simulated yes/no reply raised that to 932, and a numerical reply to 984 (p. 6). A number rules out more wrong formulas than a yes or no.
+**Arithmetic problems.** The system had to find the calculation behind an answer, then use it on changed numbers. With only the original answer, 841 of 1,000 problems were right on every change. One simulated yes/no reply raised that to 932, and a numerical reply to 984 (p. 6). A number can rule out more wrong formulas than a yes or no (my take).
 
 **Database questions.** Asking about 210 carefully chosen requests fixed 68 more outputs, against 8.8 expected from spreading the same number evenly. Asking all 2,306 fixed only 97 (p. 6). Here, unlike in the main test, *which* questions to ask mattered a lot.
 
@@ -316,13 +316,13 @@ Throughout, **exact** means the repaired workbook matches the correct one comple
 
 **What they did.** The right formula can still give the wrong repair. A monthly report might need to stay *live* and follow its source, or stay *frozen* at the approved number. They tested whether models can tell which one a request asks for.
 
-**What they found.** Asking models *what should happen if the source changes* raised the number of report pairs handled correctly from 14 to 34 of 48 for GPT-5.4 mini, and from 3 to 21 for nano. When the request left the choice open, mini asked for clarification once in 48 cases and nano never did (p. 6). In a separate test with 512 reports, simply *telling* the system live or frozen raised exact repairs for mini from 268 to 473 and cut wrong ones from 181 to 0 (p. 19, Table E.1).
+**What they found.** Asking models *what should happen if the source changes* raised the number of report pairs handled correctly from 14 to 34 of 48 for GPT-5.4 mini, and from 3 to 21 for nano. When the request left the choice open, mini asked for clarification once in 48 cases and nano never did (p. 6). A separate test with 512 requests measured the best case, where the system is given the *correct* choice of live or frozen. Exact repairs for mini rose from 268 to 473, and wrong ones fell from 181 to 0 (p. 19, Table E.1).
 
-**What it means.** Permission is its own piece of information. It has to be recorded, because models rarely notice that it is missing.
+**What it means.** Permission is its own piece of information. It should be recorded, because these models rarely asked when it was missing (my take).
 
 ### Cost
 
-Storing the candidate lists took a median of 1,363 extra bytes per history, less than this page of text. Recovery took a median of 0.073 ms with stored lists and 9.96 ms when rebuilding them (p. 11). Cost is not a reason to skip the journal.
+Storing the candidate lists took a median of 1,363 extra uncompressed bytes per history. Recovery took a median of 0.073 ms with stored lists and 9.96 ms when rebuilding them (p. 11). At this size, cost is not a reason to skip the journal (my take).
 
 ## How far to trust it
 
