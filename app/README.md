@@ -1,6 +1,6 @@
 # Dryad app
 
-Shows the papers and ideas in this repo as a map. Click a study note to read its PDF pages, or switch to plain text. It runs only on your laptop.
+Shows the papers and ideas in this repo as a map. Click a study note to read its PDF pages, or switch to plain text. Highlight what matters and write beside it. It runs only on your laptop.
 
 ## Start it
 
@@ -29,6 +29,19 @@ You need [Rust](https://rustup.rs) with the `wasm32-unknown-unknown` target, and
 - **Links**, beside the page pictures, lists what the note connects to and why.
 - Escape closes the note. The logo leads back to the front page.
 
+## Highlighting and writing
+
+1. Select words on a page or in the text view.
+2. Choose **Important**, **Question** or **To build**. Part of a word counts as the whole word.
+3. Write in the note that opens. It saves by itself, and the panel says when it has.
+
+Click a highlight to open its note. **My notes** lists everything on the page and can also hold a note on the whole page. Ideas can be marked too.
+
+- **Where it goes:** `annotations/`, which git ignores. Your highlights stay private, and GitHub does not back them up, so copy that folder somewhere safe now and then.
+- **In my own words** is different. It is saved in the study note itself and becomes public when you commit it. Build the PDF again to see it on the pages.
+- **If the note is edited,** each highlight is found again by its words. One whose words changed moves to "Text not found" and keeps its note.
+- **If two tabs change the same note,** both versions are shown and you choose.
+
 ## Find connected papers
 
 1. Open a paper and choose **Links**. A paper without a note shows the button straight away.
@@ -41,8 +54,8 @@ This needs the internet. It sends the paper's public identifiers to [OpenAlex](h
 
 | Folder | Job |
 |---|---|
-| `crates/core` | reads the Markdown, builds the graph, places the nodes, makes safe HTML, finds the lines of text in a PDF |
-| `crates/server` | sends notes, figures and PDF pages to the browser, on this laptop only, and asks OpenAlex for connected papers |
+| `crates/core` | reads the Markdown, builds the graph, places the nodes, makes safe HTML, finds the words in a PDF, finds each highlight again |
+| `crates/server` | sends notes, figures and PDF pages to the browser, on this laptop only, saves highlights and notes, and asks OpenAlex for connected papers |
 | `crates/web` | the front page, index, map and reader, compiled to WebAssembly |
 
 The artwork on the front page is drawn by `crates/web/scene.py`. Run it after changing it, and it rewrites `scene.html`.
@@ -63,3 +76,5 @@ The artwork on the front page is drawn by `crates/web/scene.py`. Run it after ch
 cargo test -p dryad-core -p dryad-server
 cargo clippy --all-targets -- -D warnings
 ```
+
+To try something without touching your own notes, copy `README.md`, `ideas.md` and `papers/` elsewhere and start the server with `DRYAD_REPO` set to that folder.
