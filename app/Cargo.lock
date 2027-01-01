@@ -351,7 +351,9 @@ name = "dryad-server"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "base64",
  "dryad-core",
+ "sha2",
  "tokio",
  "tower",
 ]

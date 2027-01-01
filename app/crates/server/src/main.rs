@@ -8,7 +8,9 @@ use axum::{
     response::{Html, IntoResponse, Response},
     routing::get,
 };
+use base64::prelude::*;
 use dryad_core::graph::{self, Files, Graph};
+use sha2::{Digest, Sha256};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -58,19 +60,34 @@ async fn guard(request: Request, next: Next) -> Response {
     }
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
-    headers.insert(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(
-            "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; \
-             img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
-        ),
-    );
+    headers
+        .entry(header::CONTENT_SECURITY_POLICY)
+        .or_insert_with(|| HeaderValue::from_str(&policy("")).expect("plain text"));
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
     response
+}
+
+/// What a page may load. Of the scripts written inside `page`, only those exact ones may run.
+fn policy(page: &str) -> String {
+    let own: String = page
+        .split("<script type=\"module\">")
+        .skip(1)
+        .filter_map(|part| part.split_once("</script>"))
+        .map(|(script, _)| {
+            format!(
+                " 'sha256-{}'",
+                BASE64_STANDARD.encode(Sha256::digest(script))
+            )
+        })
+        .collect();
+    format!(
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'{own}; style-src 'self' 'unsafe-inline'; \
+         img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    )
 }
 
 async fn graph_json(State(dirs): State<Arc<Dirs>>) -> Json<Graph> {
@@ -91,15 +108,32 @@ async fn page(
 }
 
 async fn figure(State(dirs): State<Arc<Dirs>>, UrlPath(path): UrlPath<String>) -> Response {
-    if !path.starts_with("papers/figures/") || !path.ends_with(".png") {
-        return StatusCode::NOT_FOUND.into_response();
+    match path
+        .strip_prefix("papers/figures/")
+        .filter(|p| p.ends_with(".png"))
+    {
+        Some(inside) => file(&dirs.repo.join("papers/figures"), inside),
+        None => StatusCode::NOT_FOUND.into_response(),
     }
-    file(&dirs.repo, &path)
 }
 
 async fn web_file(State(dirs): State<Arc<Dirs>>, request: Request) -> Response {
     match request.uri().path().trim_start_matches('/') {
-        "" => file(&dirs.web, "index.html"),
+        "" => match fs::read_to_string(dirs.web.join("index.html")) {
+            Ok(page) => {
+                let page = page.replace("\r\n", "\n");
+                (
+                    [(header::CONTENT_SECURITY_POLICY, policy(&page))],
+                    Html(page),
+                )
+                    .into_response()
+            }
+            Err(_) => (
+                StatusCode::NOT_FOUND,
+                "Build the app first: see app/README.md",
+            )
+                .into_response(),
+        },
         path => file(&dirs.web, path),
     }
 }
@@ -200,5 +234,52 @@ mod tests {
         ] {
             assert_eq!(status(ADDRESS, path).await, StatusCode::NOT_FOUND, "{path}");
         }
+    }
+
+    #[tokio::test]
+    async fn serves_only_pngs_inside_the_figures_folder() {
+        let repo = std::env::temp_dir().join(format!("dryad-test-{}", std::process::id()));
+        fs::create_dir_all(repo.join("papers/figures/a")).unwrap();
+        fs::write(repo.join("private.png"), "x").unwrap();
+        fs::write(repo.join("papers/figures/a/ok.png"), "x").unwrap();
+        let get = async |path: &str| {
+            let request = Request::builder()
+                .uri(path)
+                .header(header::HOST, ADDRESS)
+                .body(Body::empty())
+                .unwrap();
+            router(repo.clone(), repo.clone())
+                .oneshot(request)
+                .await
+                .unwrap()
+                .status()
+        };
+        let results = [
+            get("/files/papers/figures/a/ok.png").await,
+            get("/files/papers/figures/../../private.png").await,
+            get("/files/papers/figures/%2e%2e/%2e%2e/private.png").await,
+        ];
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(
+            results,
+            [StatusCode::OK, StatusCode::NOT_FOUND, StatusCode::NOT_FOUND]
+        );
+    }
+
+    #[test]
+    fn start_page_allows_only_its_own_script() {
+        let policy = policy("<script type=\"module\">\nrun()\n</script>");
+        // echo -en '\nrun()\n' | openssl dgst -sha256 -binary | base64
+        assert!(
+            policy.contains("'sha256-X8AAKgaI44zC2JgsZRJ4adpbl777tdE6qoD0mpUQwV4='"),
+            "{policy}"
+        );
+        assert!(
+            !policy
+                .split("style-src")
+                .next()
+                .unwrap()
+                .contains("unsafe-inline")
+        );
     }
 }
