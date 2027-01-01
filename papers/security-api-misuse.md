@@ -45,7 +45,7 @@ This is a study note, not the paper. The figures and code are made for this note
 The paper groups low-level cryptography into six parts (pp. 7-8):
 
 - **Symmetric encryption:** one shared key locks and unlocks. Data is usually cut into fixed-size *blocks*.
-- **Asymmetric encryption:** a public key locks and a private key unlocks. Used the other way round, it makes a *digital signature* that anyone can check. RSA and ECC are two well-known families.
+- **Asymmetric encryption:** a public key locks and a private key unlocks. Used the other way round, it makes a *digital signature* that anyone can check. *RSA* and *ECC* (elliptic-curve cryptography) are two families of this kind: RSA relies on how hard it is to split a huge number into its prime factors, and ECC on a hard problem about points on a curve. That explanation is general background; the paper names both only when it gives minimum key lengths and lists insecure ciphers (pp. 13-14).
 - **Hash:** turns any input into a short fixed-length value. Changing the input a little changes the hash completely. A *message authentication code* (MAC) adds a secret key, so it also shows who sent the data.
 - **Key derivation:** turns a password into a key. It mixes in a random *salt* and repeats the work many times (*iterations*) to slow down guessing.
 - **Key storage:** a protected place for keys.
@@ -442,7 +442,7 @@ The authors sort them into three groups (pp. 29-33, Figure 14):
 
 This note uses 6 and 44, because they make the totals add up to 69: $63 + 6$, and $44 + 9 + 13 + 3$.
 
-**Verdict:** an excellent map of the mistakes and methods, and a good checklist. Use the lists with confidence. Treat the counts as a picture of research up to 2022.
+**Verdict (my take):** an excellent map of the mistakes and methods, and a good checklist. Use the lists with confidence. Treat the counts as a picture of research up to 2022.
 
 ## Use it
 
