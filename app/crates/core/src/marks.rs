@@ -143,11 +143,9 @@ pub fn read(text: &str) -> Option<Vec<Mark>> {
 
 /// How many characters of the surroundings are kept on each side.
 const AROUND: usize = 60;
-/// Enough matching characters beside a quote to trust it. A long quote needs fewer, but never
-/// none: the same sentence can stand in two places.
+/// Enough matching characters beside a quote to trust it. Long quotes need them too, because
+/// the same sentence can stand in two places.
 const SURE: usize = 12;
-const LONG: usize = 50;
-const SURE_LONG: usize = 4;
 
 /// A text prepared for finding quotes. Spaces, line breaks and hyphens are ignored, because
 /// the PDF pages and the plain text of one note break their lines differently.
@@ -207,7 +205,6 @@ impl Text {
             return None;
         }
         let n = quote.len();
-        let need = if n >= LONG { SURE_LONG } else { SURE };
         let mut best: Option<(usize, usize)> = None;
         let mut tied = false;
         for i in 0..(self.solid.len() + 1).saturating_sub(n) {
@@ -226,7 +223,7 @@ impl Text {
                 right.take_while(same).count(),
             );
             // Surroundings that match to their very end are as good as they can be.
-            let all_of = |got: usize, all: &[char]| got >= need.min(all.len().max(1));
+            let all_of = |got: usize, all: &[char]| got >= SURE.min(all.len().max(1));
             let sure = all_of(left, &before)
                 || all_of(right, &after)
                 || (before.is_empty() && after.is_empty());
@@ -360,11 +357,11 @@ mod tests {
     #[test]
     fn a_long_sentence_does_not_move_to_its_twin() {
         let twin = "The warning must disappear when the data behind it is too old to trust.";
-        let text = format!("First part. {twin} Then the test. Second part: {twin} The end.");
+        let text = format!("First part. {twin} The reading. Second part: {twin} The results.");
         let at = text.rfind(twin).unwrap();
         let mark = Text::new(&text).mark(at, at + twin.len()).unwrap();
         assert_eq!(Text::new(&text).find(&mark), Some((at, at + twin.len())));
-        let edited = format!("First part. {twin} Then the test.");
+        let edited = format!("First part. {twin} The reading.");
         assert_eq!(found(&edited, &mark), None);
     }
 
