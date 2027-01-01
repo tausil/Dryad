@@ -1,0 +1,11 @@
+[package]
+name = "dryad-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
+pulldown-latex = "0.8.0"
+serde = { version = "1.0.230", features = ["derive"] }

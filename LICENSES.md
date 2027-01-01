@@ -3,7 +3,7 @@
 | What | Licence | Full text |
 |---|---|---|
 | Notes, figures, ideas and other documents | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [LICENSE](LICENSE) |
-| Code in `tools/` | MIT | [tools/LICENSE](tools/LICENSE) |
+| Code in `tools/` and `app/` | MIT | [tools/LICENSE](tools/LICENSE), [app/LICENSE](app/LICENSE) |
 | The papers themselves | Set by each paper | [ATTRIBUTION.md](ATTRIBUTION.md) |
 
 **In plain words:** you may share and adapt the notes, including commercially, if you give credit, link the licence, say what you changed and share your version under the same licence. You may reuse the code for anything if you keep its licence notice.
