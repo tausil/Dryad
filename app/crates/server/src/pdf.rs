@@ -10,7 +10,7 @@ use std::{
     process::{Command, Stdio},
     sync::{Mutex, mpsc},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 /// Sharp at normal zoom on a high-density screen, and still quick to draw.
@@ -53,10 +53,11 @@ fn run(tool: &str, args: &[&str], pdf: &Path) -> Option<Bytes> {
     if let Some(out) = done() {
         return Some(out);
     }
+    let until = Instant::now() + WAIT;
     // Git for Windows has an older `pdftotext` that lacks `-bbox`, so MiKTeX's name goes first.
     let out = [format!("miktex-{tool}"), tool.to_string()]
         .iter()
-        .find_map(|name| output(Command::new(name).args(args), WAIT))?;
+        .find_map(|name| output(Command::new(name).args(args), until))?;
     let out = Bytes::from(out);
     let mut all = DONE.lock().ok()?;
     all.push_back((key, out.clone()));
@@ -66,8 +67,8 @@ fn run(tool: &str, args: &[&str], pdf: &Path) -> Option<Bytes> {
     Some(out)
 }
 
-/// What a command prints, or nothing if it fails or takes too long.
-fn output(command: &mut Command, wait: Duration) -> Option<Vec<u8>> {
+/// What a command prints, or nothing if it fails or is still running at the given time.
+fn output(command: &mut Command, until: Instant) -> Option<Vec<u8>> {
     let quiet = command.stdin(Stdio::null()).stderr(Stdio::null());
     let mut child = quiet.stdout(Stdio::piped()).spawn().ok()?;
     let mut pipe = child.stdout.take()?;
@@ -77,13 +78,18 @@ fn output(command: &mut Command, wait: Duration) -> Option<Vec<u8>> {
         let read = pipe.read_to_end(&mut out);
         let _ = send.send(read.is_ok().then_some(out));
     });
-    let Ok(out) = printed.recv_timeout(wait) else {
-        let _ = child.kill();
-        let _ = child.wait();
-        return None;
-    };
-    let ended_well = child.wait().ok()?.success();
-    out.filter(|o| ended_well && !o.is_empty())
+    let left = || until.saturating_duration_since(Instant::now());
+    let out = printed.recv_timeout(left()).ok().flatten();
+    // A tool can close its output and still not end, so its exit has the same limit.
+    while !left().is_zero() && out.is_some() {
+        if let Some(ended) = child.try_wait().ok()? {
+            return out.filter(|o| ended.success() && !o.is_empty());
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    None
 }
 
 /// Windows adds `\\?\` to full paths, which these tools cannot open.
@@ -95,7 +101,6 @@ fn plain(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Instant;
 
     #[test]
     fn a_stuck_tool_is_stopped() {
@@ -103,7 +108,7 @@ mod tests {
         // The test program itself stands in for a tool that never finishes.
         let mut stuck = Command::new(std::env::current_exe().unwrap());
         stuck.args(["--ignored", "--exact", "pdf::tests::sleeps"]);
-        assert_eq!(output(&mut stuck, Duration::from_millis(300)), None);
+        assert_eq!(output(&mut stuck, start + Duration::from_millis(300)), None);
         assert!(start.elapsed() < Duration::from_secs(5));
     }
 
@@ -116,7 +121,7 @@ mod tests {
     #[test]
     fn a_working_tool_gives_its_output() {
         let mut list = Command::new(std::env::current_exe().unwrap());
-        let out = output(list.arg("--list"), Duration::from_secs(10)).unwrap();
+        let out = output(list.arg("--list"), Instant::now() + Duration::from_secs(10)).unwrap();
         assert!(String::from_utf8_lossy(&out).contains("a_stuck_tool_is_stopped"));
     }
 }

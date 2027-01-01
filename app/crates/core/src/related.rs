@@ -156,8 +156,8 @@ mod tests {
         let me = work("P", "Mine", &["a", "b", "c"]);
         let all = vec![
             work("Weak", "Same", &["a"]),
-            work("Good", "Same", &["a", "b", "c"]),
             work("Worse", "Same", &["a", "b"]),
+            work("Good", "Same", &["a", "b", "c"]),
         ];
         let ids: Vec<_> = rank(&me, all, &[]).into_iter().map(|f| f.id).collect();
         assert_eq!(ids, ["Good"]);
