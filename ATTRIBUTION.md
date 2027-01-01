@@ -12,7 +12,7 @@ Licences are as shown on each arXiv page on 1 January 2027.
 | [A Fold Within a Fold](https://arxiv.org/abs/2612.32021) | Chen, Zhou, Lin, et al. (2026) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Listed only |
 | [Benchmarking Agentic Protein Design](https://arxiv.org/abs/2612.18048) | Xu, Huang, Li, et al. (2026) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Listed only |
 | [Detecting Misuse of Security APIs](https://arxiv.org/abs/2306.08869) | Mousavi, Islam, Babar, Abuadbba, Moore (2023, revised 2025) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Study note](papers/security-api-misuse.md), [ideas](ideas.md) |
-| [A Field-Validated Framework Integrating Digital Twins and AR](https://arxiv.org/abs/2612.46748) | Yu, Morita, Sakaguchi, Saghezchi, Gacanin (2026) | [arXiv non-exclusive licence](https://arxiv.org/licenses/nonexclusive-distrib/1.0/), so no reuse of its text or figures | [Ideas](ideas.md) |
+| [A Field-Validated Framework Integrating Digital Twins and AR](https://arxiv.org/abs/2612.46748) | Yu, Morita, Sakaguchi, Saghezchi, Gacanin (2026) | [arXiv non-exclusive licence](https://arxiv.org/licenses/nonexclusive-distrib/1.0/), so no reuse of its text or figures | [Study note](papers/ar-blind-spot.md), [ideas](ideas.md) |
 
 Other papers that support an idea are linked where they are used in [ideas.md](ideas.md).
 

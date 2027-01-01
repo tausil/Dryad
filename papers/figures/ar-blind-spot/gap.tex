@@ -1,0 +1,13 @@
+\begin{tikzpicture}[fig,x=3.1cm]
+\foreach \y/\n/\e/\s in {0/Reactive/.5/2.71,-1.25/Proactive/.5/.3}{
+ \node[head,anchor=east] at (-.12,\y) {\n};
+ \fill[blue] (0,\y-.17) rectangle (\e,\y+.17);}
+\fill[orange] (.5,-.17) rectangle (2.71,.17); \node[line,white,font=\figfont\footnotesize\bfseries] at (1.6,0) {2.21 s without a fresh cue};
+\fill[blue] (2.71,-.17) rectangle (3.3,.17); \fill[blue] (.3,-1.42) rectangle (3.3,-1.08);
+\draw[white,line width=1.5pt] (.3,-1.43)--(.3,-1.07);
+\node[sub] at (.25,.42) {old unit}; \node[sub] at (3,.42) {new unit};
+\node[sub,anchor=west] at (.3,-.84) {new unit takes over before the old cue expires};
+\draw[soft,line width=.8pt] (0,-1.8)--(3.3,-1.8);
+\foreach \t in {0,1,2,3}{\draw[soft,line width=.8pt] (\t,-1.8)--(\t,-1.9); \node[sub] at (\t,-2.12) {\t};}
+\node[sub] at (1.65,-2.5) {Seconds since the old unit's last observation};
+\end{tikzpicture}

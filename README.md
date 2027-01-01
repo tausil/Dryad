@@ -31,6 +31,7 @@ Things I could build from them: [ideas.md](ideas.md)
 
 - [A Field-Validated Framework Integrating Digital Twins and Augmented Reality for Pedestrian Blind-Spot Safety Assistance](https://arxiv.org/abs/2612.46748)
   Tao Yu, Kaito Morita, Kei Sakaguchi, Firooz B. Saghezchi, Haris Gacanin (2026)
+  **[Study note](papers/ar-blind-spot.md)** · status: `reading`
 
 ## Using this repo
 
