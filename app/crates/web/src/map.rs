@@ -27,6 +27,8 @@ pub struct Scene {
     /// Node under the pointer when pressed, last pointer position, and whether it has moved.
     press: Option<(Option<usize>, (f64, f64), bool)>,
     hover: Option<usize>,
+    /// Node whose row is under the pointer in the index.
+    hint: Option<usize>,
     running: bool,
     /// How strongly each node, then each line, is drawn now. Changes glide to their new value.
     shades: Vec<f64>,
@@ -55,6 +57,7 @@ impl Scene {
             auto: true,
             press: None,
             hover: None,
+            hint: None,
             running: false,
         }
     }
@@ -100,9 +103,9 @@ impl Scene {
         )
     }
 
-    /// Zoom and centre so every node and its label fits in the free part of the map.
+    /// Zoom and centre so every node and its label fits.
     /// Returns true while the view is still gliding there.
-    fn fit(&mut self, (left, top, width, height): (f64, f64, f64, f64), still: bool) -> bool {
+    fn fit(&mut self, width: f64, height: f64, still: bool) -> bool {
         let bounds = |f: fn(&(f64, f64)) -> f64| {
             self.layout
                 .pos
@@ -114,12 +117,12 @@ impl Scene {
         if x0 > x1 {
             return false;
         }
-        let scale = ((width - 200.0) / (x1 - x0).max(1.0))
-            .min((height - 100.0) / (y1 - y0).max(1.0))
+        let scale = ((width - 230.0) / (x1 - x0).max(1.0))
+            .min((height - 130.0) / (y1 - y0).max(1.0))
             .clamp(0.2, 1.6);
         let to = (
-            left + width / 2.0 - (x0 + x1) / 2.0 * scale,
-            top + height / 2.0 - 16.0 - (y0 + y1) / 2.0 * scale,
+            width / 2.0 - (x0 + x1) / 2.0 * scale,
+            height / 2.0 - 20.0 - (y0 + y1) / 2.0 * scale,
         );
         let now = !std::mem::replace(&mut self.placed, true) || still;
         let moving = glide(&mut self.scale, scale, now, 0.002);
@@ -162,6 +165,7 @@ impl Scene {
         c: &CanvasRenderingContext2d,
         chosen: &str,
         show: &[bool],
+        width: f64,
         still: bool,
     ) -> bool {
         let dark = window()
@@ -170,12 +174,13 @@ impl Scene {
             .flatten()
             .is_some_and(|m| m.matches());
         let (ink, line, plate, casing) = if dark {
-            ("#eaf3ff", "#8fc4f5", "#10284c", "#071426")
+            ("#eaf3ff", "#7fb6ee", "#17304f", "#0c1c34")
         } else {
-            ("#0a2a5c", "#0a3f93", "#ffffff", "#ffffff")
+            ("#0a2a5c", "#0a4cae", "#ffffff", "#f1f6fb")
         };
         let focus = self
             .hover
+            .or(self.hint)
             .or_else(|| self.graph.nodes.iter().position(|n| n.id == chosen));
         let near = |i: usize| {
             focus.is_none_or(|f| f == i || self.edges.iter().any(|&e| e == (f, i) || e == (i, f)))
@@ -186,7 +191,7 @@ impl Scene {
             .map(|i| match (show[i], near(i)) {
                 (false, _) => 0.12,
                 (true, true) => 1.0,
-                (true, false) => 0.3,
+                (true, false) => 0.5,
             })
             .chain(self.edges.iter().map(|&(a, b)| {
                 let lit = focus.is_none_or(|f| f == a || f == b);
@@ -220,9 +225,9 @@ impl Scene {
         }
         c.set_text_align("center");
         c.set_line_join("round");
-        c.set_font("600 13px Saira, sans-serif");
+        c.set_font("600 15px Saira, sans-serif");
         // The chosen node's label comes first, then its neighbours'. One that would cover
-        // another label or a symbol is left out.
+        // another label or a symbol on every side is left out.
         let mut order: Vec<usize> = (0..nodes).collect();
         order.sort_by_key(|&i| (focus != Some(i), !show[i], !near(i)));
         let side = RADIUS * 2.0;
@@ -235,14 +240,34 @@ impl Scene {
             let rows = label(&self.graph.nodes[i].title);
             let wide = |t: &String| c.measure_text(t).map_or(0.0, |m| m.width());
             let w = rows.iter().map(wide).fold(0.0, f64::max) + 20.0;
-            let h = rows.len() as f64 * 16.0 + 9.0;
-            let (left, top) = (x - w / 2.0, y + RADIUS + 7.0);
-            let covers = |p: &(f64, f64, f64, f64)| {
-                left < p.0 + p.2 && p.0 < left + w && top < p.1 + p.3 && p.1 < top + h
+            let h = rows.len() as f64 * 18.0 + 10.0;
+            // Two pixels of overlap still read as separate.
+            let clear = |&(left, top): &(f64, f64)| {
+                let covers = |p: &(f64, f64, f64, f64)| {
+                    left < p.0 + p.2 - 2.0
+                        && p.0 < left + w - 2.0
+                        && top < p.1 + p.3 - 2.0
+                        && p.1 < top + h - 2.0
+                };
+                let inside = left >= 4.0 && left + w <= width - 4.0;
+                inside && !plates.iter().any(covers)
             };
-            if focus != Some(i) && plates.iter().any(covers) {
+            // Under the symbol if there is room, then above it, then to either side.
+            let gap = RADIUS + 7.0;
+            // Near an edge the label slides inwards, but never away from its symbol.
+            let slide = (x - w / 2.0).min(width - 4.0 - w).max(4.0);
+            let middle = slide.clamp(x - w, x);
+            let under = (middle, y + gap);
+            let places = [
+                under,
+                (middle, y - gap - h),
+                (x + gap, y - h / 2.0),
+                (x - gap - w, y - h / 2.0),
+            ];
+            let free = places.into_iter().find(clear);
+            let Some((left, top)) = free.or((focus == Some(i)).then_some(under)) else {
                 continue;
-            }
+            };
             plates.push((left, top, w, h));
             c.set_global_alpha(self.shades[i]);
             c.begin_path();
@@ -250,9 +275,12 @@ impl Scene {
             let on = focus == Some(i);
             c.set_fill_style_str(if on { "#0a3f93" } else { plate });
             c.fill();
+            c.set_stroke_style_str(line);
+            c.set_line_width(1.0);
+            c.stroke();
             c.set_fill_style_str(if on { "#ffffff" } else { ink });
             for (row, text) in rows.iter().enumerate() {
-                let _ = c.fill_text(text, x, top + 17.0 + row as f64 * 16.0);
+                let _ = c.fill_text(text, left + w / 2.0, top + 19.0 + row as f64 * 18.0);
             }
         }
         for (i, n) in self.graph.nodes.iter().enumerate() {
@@ -290,7 +318,7 @@ fn glide(value: &mut f64, goal: f64, now: bool, close: f64) -> bool {
 }
 
 /// The sign for a kind of node, as paths on a 24-unit square with a fill and a line colour.
-/// The map, its key and the list all draw from here.
+/// The map and the index both draw from here.
 fn symbol(kind: Kind) -> Vec<(&'static str, &'static str, &'static str)> {
     const SIGN: &str = "M7 1h10a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H7a6 6 0 0 1-6-6V7a6 6 0 0 1 6-6z";
     const PAGE: &str = "M7.5 5.5h5.5L16.5 9v9.5h-9z";
@@ -343,40 +371,14 @@ fn label(title: &str) -> Vec<String> {
     rows
 }
 
-/// The same sign a kind has on the map, for the key and the list.
+/// The same sign a kind has on the map, for the index.
 pub fn mark(kind: Kind) -> impl IntoView {
     let paths = symbol(kind).into_iter();
     let paths = paths.map(|(d, fill, stroke)| view! { <path d=d fill=fill stroke=stroke /> });
     view! { <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">{paths.collect_view()}</svg> }
 }
 
-/// The part of the map that nothing covers: left, top, width and height.
-fn free(width: f64, height: f64) -> (f64, f64, f64, f64) {
-    let size = |name: &str| {
-        let found = document().query_selector(name).ok().flatten();
-        found.map_or((0.0, 0.0), |e| {
-            let r = e.get_bounding_client_rect();
-            (r.width(), r.height())
-        })
-    };
-    let (post, reader) = (size(".signpost"), size(".reader").0);
-    let beside = post.1 > post.0 * 0.6 && width > 900.0;
-    let left = if beside { post.0 + 30.0 } else { 0.0 };
-    let top = if beside || post.1 == 0.0 {
-        76.0
-    } else {
-        post.1 + 110.0
-    };
-    let right = if width > 900.0 { reader } else { 0.0 };
-    (
-        left,
-        top,
-        (width - left - right).max(260.0),
-        (height - top - 84.0).max(200.0),
-    )
-}
-
-/// Every kind, in reading order, with its name in the key and the list.
+/// Every kind, in reading order, with its heading in the index.
 pub const KINDS: [(Kind, &str); 5] = [
     (Kind::Paper, "Study notes"),
     (Kind::Unread, "To read"),
@@ -393,6 +395,8 @@ pub fn Map(
     chosen: RwSignal<String>,
     search: RwSignal<String>,
     topic: RwSignal<String>,
+    /// The entry being pointed at in the index.
+    hint: RwSignal<String>,
     /// Set off by the Fit map button.
     refit: RwSignal<()>,
 ) -> impl IntoView {
@@ -411,6 +415,11 @@ pub fn Map(
         search.track();
         topic.track();
         canvas.track();
+        animate(scene, canvas, chosen, search, topic);
+    });
+    Effect::new(move || {
+        let id = hint.get();
+        scene.update_value(|s| s.hint = s.graph.nodes.iter().position(|n| n.id == id));
         animate(scene, canvas, chosen, search, topic);
     });
     let resized = window_event_listener(ev::resize, move |_| {
@@ -492,18 +501,9 @@ pub fn Map(
         scene.update_value(|s| s.auto = true);
         animate(scene, canvas, chosen, search, topic);
     });
-    let key = move || {
-        let kinds = KINDS;
-        let count = |k| graph.with(|g| g.nodes.iter().filter(|n| n.kind == k).count());
-        let used = kinds.into_iter().map(|(k, name)| (k, name, count(k)));
-        used.filter(|(_, _, n)| *n > 0)
-            .map(|(k, name, n)| view! { <li>{mark(k)}<b>{n}</b>" "{name}</li> })
-            .collect_view()
-    };
     view! {
-        <canvas node_ref=canvas role="img" aria-label="Map of papers, concepts and ideas. Use Show list for a keyboard-friendly version."
+        <canvas node_ref=canvas role="img" aria-label="Map of papers, concepts and ideas. The index beside it lists the same entries."
             on:pointerdown=pressed on:pointermove=moved on:pointerup=released on:pointercancel=cancelled on:pointerleave=left on:wheel=zoomed on:dblclick=move |_| refit.notify() />
-        <ul class="key" aria-label="Key">{key}</ul>
         {move || tip.get().map(|(x, y, why)| view! { <div class="tip" style:left=format!("min({x}px, calc(100% - 320px))") style:top=format!("{}px", y + 14.0)>{why}</div> })}
     }
 }
@@ -561,12 +561,12 @@ fn frame(
             moving = s.layout.step(held);
         }
         if s.auto {
-            moving |= s.fit(free(w, h), still);
+            moving |= s.fit(w, h, still);
         }
         let _ = ctx.set_transform(dpr, 0.0, 0.0, dpr, 0.0, 0.0);
         ctx.clear_rect(0.0, 0.0, w, h);
         let show = matches(&s.graph, &search.get_untracked(), &topic.get_untracked());
-        s.draw(&ctx, &chosen.get_untracked(), &show, still) || moving
+        s.draw(&ctx, &chosen.get_untracked(), &show, w, still) || moving
     });
     if moving == Some(true) {
         animate(scene, canvas, chosen, search, topic);

@@ -11,7 +11,7 @@ cd ../..
 cargo run --release -p dryad-server
 ```
 
-Then open http://127.0.0.1:4747. Press Ctrl+C to stop.
+Then open http://127.0.0.1:4747 and choose a road sign, or go straight to http://127.0.0.1:4747/#map. Press Ctrl+C to stop.
 
 - Changed a note? Reload the page.
 - Changed the app's code? Run both commands again.
@@ -27,7 +27,7 @@ You need [Rust](https://rustup.rs) with the `wasm32-unknown-unknown` target, and
 - Ctrl and the mouse wheel zoom. The double arrow fits the page to the width of the window.
 - Text on the pages can be selected, copied and found with Ctrl+F.
 - **Links**, beside the page pictures, lists what the note connects to and why.
-- Escape closes the note.
+- Escape closes the note. The logo leads back to the front page.
 
 ## Find connected papers
 
@@ -43,9 +43,9 @@ This needs the internet. It sends the paper's public identifiers to [OpenAlex](h
 |---|---|
 | `crates/core` | reads the Markdown, builds the graph, places the nodes, makes safe HTML, finds the lines of text in a PDF |
 | `crates/server` | sends notes, figures and PDF pages to the browser, on this laptop only, and asks OpenAlex for connected papers |
-| `crates/web` | the map and reader, compiled to WebAssembly |
+| `crates/web` | the front page, index, map and reader, compiled to WebAssembly |
 
-The sky behind the map is drawn by `crates/web/scene.py`. Run it after changing it, and it rewrites `scene.html`.
+The artwork on the front page is drawn by `crates/web/scene.py`. Run it after changing it, and it rewrites `scene.html`.
 
 ## Where the graph comes from
 

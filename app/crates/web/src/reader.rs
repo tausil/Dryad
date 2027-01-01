@@ -124,7 +124,7 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
                         <a class="tool" href=file target="_blank" aria-label="Open the PDF in a new tab to print it" title="Open the PDF in a new tab to print it">{icon(icons::PRINT)}</a>
                         <a class="tool" href=file download aria-label="Download the PDF" title="Download the PDF">{icon(icons::SAVE)}</a>
                     </Show>
-                    <button class="tool" aria-label="Close" title="Close" on:click=move |_| open("")>{icon(icons::CLOSE)}</button>
+                    <button class="tool" aria-label="Close" title="Close" on:click=move |_| open("map")>{icon(icons::CLOSE)}</button>
                 </span>
             </div>
             <Show when=move || waiting.get()><p class="wait" role="status">"Opening the pages"</p></Show>
@@ -152,7 +152,7 @@ fn links(g: &Graph, id: &str, search: Option<AnyView>) -> Option<AnyView> {
         .filter(|e| e.from == id || e.to == id)
         .map(|e| {
             let other = if e.from == id { &e.to } else { &e.from };
-            view! { <li><a href=format!("#{other}")>{title(other)}</a><span>{e.why.clone()}</span></li> }
+            view! { <li><a class="row" href=format!("#{other}")><span>{title(other)}</span>{icon(icons::NEXT)}</a><p>{e.why.clone()}</p></li> }
         })
         .collect();
     if items.is_empty() && search.is_none() {
