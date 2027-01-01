@@ -149,7 +149,8 @@ def convert(md, folder):
         else:
             m = re.match(r"\*\*(Q\d+)\.\*\*", ln)
             question = m[1] if m else question
-            body.append(inline(ln))
+            lead = ln.endswith(("**", ":", ")"))  # stays whole, with the table, list or code after it
+            body.append(r"{\interlinepenalty=10000 %s\par}\nopagebreak" % inline(ln) if lead else inline(ln))
         i += 1
     if answers:
         body += [r"\section*{Quiz answers}", *answers]
