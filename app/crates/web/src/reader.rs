@@ -2,7 +2,9 @@
 
 use crate::{
     icons::{self, icon},
-    kind_name, open,
+    kind_name,
+    marks::{Desk, Panel, Picker},
+    open,
     pages::{Sheets, Tools, Viewer},
 };
 use dryad_core::{
@@ -33,12 +35,27 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
     let waiting = RwSignal::new(false);
     let hunt = RwSignal::new(Hunt::Ready);
     let show_pdf = Memo::new(move |_| has_pdf() && !as_text.get());
+    let desk = Desk::new();
+    desk.follow(move || {
+        html.track();
+        viewer.pages.track();
+        show_pdf.track();
+        waiting.track();
+    });
+
+    // The notes take their width from the pages.
+    Effect::new(move || {
+        desk.open.track();
+        desk.ready.track();
+        request_animation_frame(move || viewer.refit());
+    });
 
     Effect::new(move || {
         let id = chosen.get();
         html.set(String::new());
         viewer.clear();
         hunt.set(Hunt::Ready);
+        desk.load(&id);
         if let Some(p) = pane.get() {
             let _ = p.focus();
         }
@@ -129,6 +146,11 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
                 <span class="name">{move || if is_note() { node().map(|n| n.title) } else { about() }}</span>
                 <Show when=move || show_pdf.get()><Tools viewer /></Show>
                 <span class="end">
+                    <Show when=move || desk.ready.get()>
+                        <button class="tool notes" aria-label=move || format!("My notes {}", desk.marks.with(Vec::len)) aria-pressed=move || desk.open.get().to_string() title="My notes" on:click=move |_| desk.open.update(|o| *o = !*o)>
+                            {icon(icons::PEN)}<span><b>"My notes "</b>{move || desk.marks.with(Vec::len)}</span>
+                        </button>
+                    </Show>
                     <Show when=has_pdf>
                         <span class="switch">
                             <button aria-pressed=move || (!as_text.get()).to_string() on:click=move |_| as_text.set(false)>"Pages"</button>
@@ -140,6 +162,9 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
                     <button class="tool" aria-label="Close" title="Close" on:click=move |_| open("map")>{icon(icons::CLOSE)}</button>
                 </span>
             </div>
+            {move || desk.trouble().map(|why| view! { <p class="status failed" role="alert">{why}</p> })}
+            <div class="desk">
+            <div class="paper" on:pointerup=move |e| desk.released(&e) on:keyup=move |_| desk.selected() on:wheel=move |_| desk.pick.set(None)>
             <Show when=move || waiting.get()><p class="wait" role="status">"Opening the pages"</p></Show>
             <Show when=move || show_pdf.get()><Sheets viewer chosen linked /></Show>
             <Show when=move || !waiting.get() && !show_pdf.get()>
@@ -150,6 +175,10 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
                     <Show when=move || !html.get().is_empty()><article inner_html=html></article></Show>
                 </div>
             </Show>
+            </div>
+            <Show when=move || desk.ready.get() && desk.open.get()><Panel desk /></Show>
+            </div>
+            <Picker desk />
         </aside>
     }
 }

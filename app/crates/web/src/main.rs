@@ -1,5 +1,6 @@
 mod icons;
 mod map;
+mod marks;
 mod pages;
 mod reader;
 
@@ -105,7 +106,11 @@ fn App() -> impl IntoView {
         }
     });
     window_event_listener(ev::keydown, move |e| {
-        if e.key() == "Escape" && reading.get_untracked() {
+        // In a text box, Escape only leaves the box.
+        let typing = e
+            .target()
+            .is_some_and(|t| t.has_type::<leptos::web_sys::HtmlTextAreaElement>());
+        if e.key() == "Escape" && !typing && reading.get_untracked() {
             open("map");
         }
     });
