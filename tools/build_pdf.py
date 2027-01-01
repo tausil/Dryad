@@ -149,7 +149,9 @@ def convert(md, folder):
         else:
             m = re.match(r"\*\*(Q\d+)\.\*\*", ln)
             question = m[1] if m else question
-            lead = ln.endswith(("**", ":", ")"))  # stays whole, with the table, list or code after it
+            after = next((x for x in lines[i + 1:] if x.strip()), "")
+            # A lead-in stays whole, and with the table, list or code after it.
+            lead = ln.endswith(("**", ":", ")")) and re.match(r"\||```| *(-|\d+\.) ", after)
             body.append(r"{\interlinepenalty=10000 %s\par}\nopagebreak" % inline(ln) if lead else inline(ln))
         i += 1
     if answers:
