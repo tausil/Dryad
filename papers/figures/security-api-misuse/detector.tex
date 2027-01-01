@@ -1,0 +1,15 @@
+\begin{tikzpicture}[fig,s/.style={box,text width=2.5cm,minimum height=1.05cm,align=flush center}]
+\fill[panel,rounded corners=5pt] (-1.65,1.35) rectangle (9.05,-.8);
+\fill[panel,rounded corners=5pt] (-1.65,-1.15) rectangle (9.05,-3.3);
+\node[head,anchor=west] at (-1.45,1.02) {Build the rules once};
+\node[head,anchor=west] at (-1.45,-1.48) {Check each program};
+\node[s] (a) at (0,0) {API documents or code examples};
+\node[s] (b) at (3.7,0) {Describe good use or bad use};
+\node[s] (c) at (7.4,0) {Rules, templates or trained model};
+\node[s] (d) at (0,-2.5) {Source, binary or running app};
+\node[s] (e) at (3.7,-2.5) {Find which values reach each call};
+\node[s,draw=ink] (f) at (7.4,-2.5) {Compare};
+\node[s,draw=blue,line width=1.3pt] (g) at (7.4,-4.4) {Alarm, sometimes advice or a fix};
+\draw[flow] (a)--(b);\draw[flow] (b)--(c);\draw[flow] (d)--(e);\draw[flow] (e)--(f);
+\draw[flow] (c)--(f);\draw[flow] (f)--(g);
+\end{tikzpicture}

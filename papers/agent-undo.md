@@ -362,7 +362,7 @@ More build ideas are in [ideas.md](../ideas.md).
 
 ## Connections
 
-- **Related notes:** none yet, this is the first.
+- **Related note:** [Detecting Misuse of Security APIs](security-api-misuse.md). It describes insecure choices that later code can depend on, a possible new place to try selective undo (my idea, not a claim from either paper).
 - **Possible concept page:** "knowing when not to answer", once a second paper uses it.
 - **Read next, all cited by this paper (pp. 7-9):**
   - Lau et al. 2003, *Programming by Demonstration Using Version Space Algebra*: where keeping all the fitting programs comes from.

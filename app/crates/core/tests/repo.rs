@@ -8,10 +8,15 @@ use std::{fs, path::Path};
 
 fn repo() -> Files {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    ["README.md", "ideas.md", "papers/agent-undo.md"]
-        .iter()
-        .map(|p| (p.to_string(), fs::read_to_string(root.join(p)).unwrap()))
-        .collect()
+    [
+        "README.md",
+        "ideas.md",
+        "papers/agent-undo.md",
+        "papers/security-api-misuse.md",
+    ]
+    .iter()
+    .map(|p| (p.to_string(), fs::read_to_string(root.join(p)).unwrap()))
+    .collect()
 }
 fn files(list: &[(&str, &str)]) -> Files {
     list.iter()
@@ -25,7 +30,7 @@ fn shows_every_paper_and_idea() {
     let count = |k| g.nodes.iter().filter(|n| n.kind == k).count();
     assert_eq!(
         (count(Kind::Paper), count(Kind::Unread), count(Kind::Idea)),
-        (1, 4, 5)
+        (2, 3, 6)
     );
     let undo = g
         .nodes
@@ -41,7 +46,7 @@ fn shows_every_paper_and_idea() {
 #[test]
 fn every_edge_joins_real_nodes_and_says_why() {
     let g = graph::build(&repo());
-    assert_eq!(g.edges.len(), 6, "{:#?}", g.edges);
+    assert_eq!(g.edges.len(), 7, "{:#?}", g.edges);
     for e in &g.edges {
         assert!(
             g.nodes.iter().any(|n| n.id == e.from) && g.nodes.iter().any(|n| n.id == e.to),
@@ -222,4 +227,21 @@ fn links_work_or_become_plain_text() {
         ),
     ]));
     assert_eq!(g.edges.len(), 1, "a broken link must not hide the next one");
+}
+
+#[test]
+fn security_note_renders_completely() {
+    let f = repo();
+    let h = render::html(&f["papers/security-api-misuse.md"], "papers", &f);
+    let count = |s: &str| h.matches(s).count();
+    assert_eq!(
+        (
+            count("<img"),
+            count("display=\"block\""),
+            count("<details>")
+        ),
+        (4, 6, 7)
+    );
+    assert!(!h.contains("$") && !h.contains("merror"));
+    assert!(h.contains("href=\"#papers/agent-undo\""));
 }

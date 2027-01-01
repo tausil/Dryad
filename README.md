@@ -25,6 +25,7 @@ Things I could build from them: [ideas.md](ideas.md)
 
 - [Detecting Misuse of Security APIs: A Systematic Review](https://arxiv.org/abs/2306.08869)
   Zahra Mousavi, Chadni Islam, Muhammad Ali Babar, Alsharif Abuadbba, Kristen Moore (2023, revised 2025)
+  **[Study note](papers/security-api-misuse.md)** · status: `reading`
 
 ## Digital twins and AR
 

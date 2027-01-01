@@ -16,8 +16,9 @@ Status is `idea`, `chosen`, `building` or `done`. A "gap" means a paper says it 
 | 3 | When the Warning Is Old | Thesis | AR and safety | `idea` |
 | 4 | The Missing Explanation | Special problem | AI agents | `idea` |
 | 5 | Undo journal | Weekend build | AI agents | `idea` |
+| 6 | One in a Hundred | Special problem | Security testing | `idea` |
 
-**Suggested order:** build 5 first, because it is small and becomes the base for 1 and 4. Then choose between 1 and 2 for a thesis.
+**Suggested order:** build 5 first, because it is small and becomes the base for 1 and 4. Then choose between 1 and 2 for a thesis. Idea 6 is the smallest research option in security, and its test set could be reused for 2.
 
 ## 1. Ask Now or Ask Later?
 
@@ -41,7 +42,7 @@ Status is `idea`, `chosen`, `building` or `done`. A "gap" means a paper says it 
 - **Question:** when an AI agent's early security mistake is withdrawn, can its later work be kept without bringing the mistake back?
 - **Why it matters:** one bad choice, such as a weak encryption setting, can spread into the code written after it.
 - **Backed by:**
-  - [Detecting Misuse of Security APIs](https://arxiv.org/abs/2306.08869) (Part). The review calls language models under-explored for this problem (section 8.2.2, p. 30) and lists weak support for repair as an open issue (section 8.3.3).
+  - [Detecting Misuse of Security APIs](papers/security-api-misuse.md) (Read). Only 4 of 69 reviewed studies generate a fix suited to the program (p. 21), and weak support for repair is listed as an open issue (p. 32). It also calls language models under-explored here (p. 30). Its search ended in November 2022 (p. 5), so newer work must be checked.
   - [An Investigation into Misuse of Java Security APIs](https://arxiv.org/abs/2404.03823) (Abstract). About 70% of ChatGPT's code samples for 48 tasks misused a security API.
   - [CIPHER](https://arxiv.org/abs/2602.01438) (Abstract). Asking for secure code reduced some problems but did not reliably remove them.
   - [What Must an Agent Remember to Undo Its Work?](papers/agent-undo.md) (Read). Supplies the replay method. Undo across several edits was tested only on workbooks. Its Python and SQL tests carried a single operation over to new data (pp. 5-6).
@@ -86,3 +87,18 @@ Status is `idea`, `chosen`, `building` or `done`. A "gap" means a paper says it 
 - **Size:** a weekend.
 - **Smallest version:** one table, four operations, one undo command, no AI.
 - **Biggest risk:** if the true operation is not on the list, it can be confidently wrong. That failure is what idea 4 studies.
+
+## 6. One in a Hundred
+
+**Full title:** *One in a Hundred: Evaluating Security API Misuse Detectors on Realistic Mixes of Code*
+
+- **Question:** how much does a misuse detector's precision fall when misuses are as rare as they are in real code?
+- **Why it matters:** a tool can look accurate on a test set full of mistakes, then bury a developer in false alarms.
+- **Backed by:**
+  - [Detecting Misuse of Security APIs](papers/security-api-misuse.md) (Read). None of the reviewed studies explicitly considered an unrealistic mix of good and bad cases, or training on future data (p. 31). Three of the five benchmarks made for this problem are synthetic (p. 30).
+- **Method:** run two or three open-source detectors on test sets with 40%, 10% and 1% misuse, then compare the measured precision with the formula in the note.
+- **Measure:** recall, precision, false positive rate, and false alarms per thousand calls.
+- **You would learn:** static analysis, fair testing, and basic statistics for security tools.
+- **Size:** a few weeks. No human participants needed.
+- **Smallest version:** Python only, one detector, three kinds of misuse, 200 labelled calls.
+- **Biggest risk:** the real share of misused calls is unknown, and labelling code correctly takes time. It also rests on one review, so read newer detector papers first.

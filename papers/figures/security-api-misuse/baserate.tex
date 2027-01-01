@@ -1,0 +1,10 @@
+\begin{tikzpicture}[fig,x=.062cm]
+\foreach \n/\v/\l [count=\i from 0] in {40 in 100 calls are misuses/60/60\%,10 in 100/20/20\%,1 in 100/2.2/2.2\%}{
+ \begin{scope}[yshift=-\i*.72cm]
+  \node[line,anchor=east] at (-2,0) {\n};
+  \fill[panel] (0,-.21) rectangle (100,.21);
+  \fill[blue] (0,-.21) rectangle (\v,.21);
+  \node[line,anchor=west,font=\figfont\footnotesize\bfseries] at (\v+1,0) {\l};
+ \end{scope}}
+\node[sub,anchor=west] at (-2,-2.15) {Share of alarms that are real misuses};
+\end{tikzpicture}
