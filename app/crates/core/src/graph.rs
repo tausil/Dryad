@@ -83,14 +83,6 @@ pub fn page(files: &Files, id: &str) -> Option<String> {
         .then(|| files.get(&format!("{id}.md")).cloned())?
 }
 
-/// Ids the reader can open.
-pub fn is_page(id: &str) -> bool {
-    id == "ideas"
-        || ["ideas/", "papers/", "concepts/"]
-            .iter()
-            .any(|d| id.starts_with(d))
-}
-
 /// Resolve a relative link from `dir` to a repo path. `None` if it leaves the repo.
 pub fn resolve(dir: &str, link: &str) -> Option<String> {
     let mut parts: Vec<&str> = dir.split('/').filter(|p| !p.is_empty()).collect();
@@ -225,7 +217,8 @@ fn links(line: &str) -> Vec<Link<'_>> {
     let mut at = 0;
     while let Some(mid) = line[at..].find("](").map(|i| i + at) {
         let Some(close) = closing(&line[mid..]).map(|i| i + mid) else {
-            break;
+            at = mid + 2; // never closed: skip it, and keep any links after it
+            continue;
         };
         if let Some(start) = line[at..mid].rfind('[').map(|i| i + at) {
             out.push(Link {

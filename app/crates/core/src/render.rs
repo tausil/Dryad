@@ -1,12 +1,13 @@
-use crate::graph::{is_page, resolve};
+use crate::graph::{Files, page, resolve};
 use pulldown_cmark::{CowStr, Event, Options, Parser, Tag, TagEnd};
 use pulldown_latex::{Parser as Latex, RenderConfig, Storage, config::DisplayMode, push_mathml};
 
 /// Markdown to safe HTML. `dir` is the note's folder, used to resolve relative links.
+/// A link to a page that is not in `files` becomes plain text.
 ///
 /// Raw HTML is escaped except for the quiz tags, links go only to the web or to pages here,
 /// and images load only from this repo, so a note cannot run code or call other sites.
-pub fn html(markdown: &str, dir: &str) -> String {
+pub fn html(markdown: &str, dir: &str, files: &Files) -> String {
     let options = Options::ENABLE_TABLES | Options::ENABLE_MATH;
     let mut events: Vec<Event> = vec![];
     let mut image: Option<(Option<String>, String)> = None;
@@ -40,7 +41,7 @@ pub fn html(markdown: &str, dir: &str) -> String {
                 })
             }
             Event::Start(Tag::Link { dest_url, .. }) => {
-                let tag = link(&dest_url, dir);
+                let tag = link(&dest_url, dir, files);
                 open_links.push(tag.is_some());
                 raw(tag.unwrap_or_default())
             }
@@ -64,7 +65,7 @@ fn raw<'a>(s: String) -> Event<'a> {
     Event::InlineHtml(CowStr::from(s))
 }
 
-fn link(url: &str, dir: &str) -> Option<String> {
+fn link(url: &str, dir: &str, files: &Files) -> Option<String> {
     if url.starts_with("https://") || url.starts_with("http://") {
         return Some(format!(
             "<a href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">",
@@ -74,7 +75,10 @@ fn link(url: &str, dir: &str) -> Option<String> {
     let path = resolve(dir, url)?;
     Some(format!(
         "<a href=\"#{}\">",
-        escape(path.strip_suffix(".md").filter(|id| is_page(id))?)
+        escape(
+            path.strip_suffix(".md")
+                .filter(|id| page(files, id).is_some())?
+        )
     ))
 }
 

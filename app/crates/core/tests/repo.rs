@@ -109,7 +109,7 @@ fn page_returns_one_idea_or_a_whole_note() {
 #[test]
 fn note_renders_figures_equations_tables_and_quiz() {
     let f = repo();
-    let h = render::html(&f["papers/agent-undo.md"], "papers");
+    let h = render::html(&f["papers/agent-undo.md"], "papers", &f);
     assert_eq!(h.matches("<img").count(), 4);
     assert!(h.contains("src=\"/files/papers/figures/agent-undo/loop.png\""));
     assert_eq!(
@@ -134,6 +134,7 @@ fn unsafe_html_and_links_do_not_survive() {
     let h = render::html(
         "<script>alert(1)</script>\n\n<img src=x onerror=alert(1)>\n\n$\\text{<script>x</script>}$ a <b onclick=x>b</b> [c](javascript:alert(1)) ![d](https://t.co/x.png) [e](../../secret.md)",
         "papers",
+        &Files::new(),
     );
     for bad in [
         "<script",
@@ -194,14 +195,31 @@ fn no_node_sits_on_a_line_it_does_not_belong_to() {
 
 #[test]
 fn links_work_or_become_plain_text() {
-    let h = render::html("[readme](../README.md) [ideas](../ideas.md)", "papers");
+    let h = render::html(
+        "[readme](../README.md) [ideas](../ideas.md) [gone](missing.md)",
+        "papers",
+        &repo(),
+    );
     assert!(
         !h.contains("#README") && h.contains("readme") && h.contains("href=\"#ideas\""),
         "{h}"
     );
+    assert!(h.contains("gone") && !h.contains("#papers/missing"), "{h}");
     let g = graph::build(&files(&[(
         "README.md",
         "## A\n\n- [P](https://x.org/a_(b)) and more\n",
     )]));
     assert_eq!(g.nodes[0].url, "https://x.org/a_(b)");
+    let g = graph::build(&files(&[
+        (
+            "README.md",
+            "## A\n\n- [B](https://x.org/b)\n  **[Study note](papers/b.md)**\n",
+        ),
+        ("papers/b.md", "# B\n"),
+        (
+            "concepts/c.md",
+            "# C\n\n[A](https://x.org/a_(b) and [B](../papers/b.md)\n",
+        ),
+    ]));
+    assert_eq!(g.edges.len(), 1, "a broken link must not hide the next one");
 }
