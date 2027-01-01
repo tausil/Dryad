@@ -9,7 +9,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 PACKAGES = r"""\usepackage{fontspec}
@@ -195,10 +194,12 @@ def main(note):
 
         out = note.with_suffix(".pdf")
         figures = sorted((note.parent / "figures" / note.stem).glob("*.tex"))
-        with ThreadPoolExecutor(5) as pool:
-            built = pool.submit(latex, doc, tmp, "note")
-            list(pool.map(draw, figures))
-            shutil.copy(built.result(), out)
+        # One at a time: MiKTeX can crash when several LaTeX processes start together.
+        for src in figures:
+            png = src.with_suffix(".png")
+            if not png.exists() or png.stat().st_mtime < src.stat().st_mtime:
+                draw(src)
+        shutil.copy(latex(doc, tmp, "note"), out)
         print("wrote", out)
 
 
