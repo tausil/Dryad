@@ -1,0 +1,141 @@
+# DRYAD app: design
+
+**DRYAD: Digital Repository for Yoked Annotations and Documents**
+*Discover · Read · Yoke · Annotate · Develop*
+
+Status: approved 1 January 2027. Step 1 is being built. Items marked **(call)** were chosen by the agent and can be changed.
+
+## Why
+
+Reading papers is only useful if the ideas stay and connect. Dryad should show the owner's knowledge as a graph, open any note from it, and let them mark it up like paper. The goal is to learn well and find things to build or propose in 2027.
+
+## Goals
+
+1. See papers, concepts and ideas as a connected graph.
+2. Click a node to open its study note, with figures and equations.
+3. Highlight text, write notes and draw on a note, and find them there next time.
+4. Keep everything as plain files in this repo, so nothing depends on the app.
+
+## Non-goals for now
+
+Accounts, editing from a phone, cloud sync, several users, built-in AI, and editing the original PDFs.
+
+## What would make it a failure
+
+- A highlight or sentence is lost or attached to the wrong text without warning.
+- The graph looks impressive but does not say why two things connect.
+- Maintaining the app takes more time than reading.
+
+## Approaches
+
+| | For | Against |
+|---|---|---|
+| A. TypeScript + Svelte | ready-made graph and highlighting libraries | does not teach Rust |
+| **B. Rust + WebAssembly (chosen by the owner)** | one language throughout, strong types, real Rust experience | graph view, highlighting and drawing are our own code, so it is slower to build |
+| C. Blood | new and interesting | pre-alpha, days old |
+
+Consequence of B: we write the graph view and highlighter ourselves, and keep each one small. Browsers still need a thin layer of generated JavaScript to start WebAssembly. We write none by hand.
+
+## What it looks like
+
+```
+┌ DRYAD ── search ────── AI · AR · Security · Protein ─┐
+│                              │ Agent Undo   reading  │
+│   ● agent undo ── ★ idea 1   │ ───────────────────── │
+│       │                      │ ...keeps every        │
+│       └──── ★ idea 2         │ [operation that fits] │
+│               │              │   └ note: like git?   │
+│         ○ security APIs      │                       │
+│                              │ highlight  note  draw │
+└──────────────────────────────┴───────────────────────┘
+ ● paper with a note  ○ paper not read  ◆ concept  ★ idea
+```
+
+- Hovering a line shows the reason for the connection.
+- Selecting a node fades everything not connected to it.
+- A list view offers the same content for keyboard and screen-reader use.
+
+## Architecture
+
+```
+Markdown + annotation files in the repo
+        │  read / safe write
+  Rust server (Axum), this laptop only
+        │  JSON
+  Rust in the browser (Leptos, WebAssembly)
+```
+
+Code lives in `app/`, as three Rust crates **(call)**:
+
+| Crate | Job |
+|---|---|
+| `core` | read notes, build the graph, match highlights to text. No browser or network code, so it is easy to test |
+| `server` | serve the app, read and save files |
+| `web` | graph, reader, highlighter and drawing |
+
+Libraries **(call)**: Leptos 0.8 and Trunk for the web part, Axum for the server, pulldown-cmark for Markdown, pulldown-latex for equations. Raw HTML in notes is escaped except for the quiz tags, so no cleaning library is needed. All are released versions. The graph layout is our own small force simulation drawn on a canvas.
+
+## Data
+
+Existing files stay the source of truth. There is no database.
+
+| In the graph | Comes from |
+|---|---|
+| Papers with a note | `papers/*.md` |
+| Papers not read yet | entries in `README.md` without a note |
+| Concepts | `concepts/*.md` |
+| Ideas | numbered sections in `ideas.md` |
+| Connections | links in ideas and concepts, with the sentence after the link as the reason |
+
+The first design had a separate `yokes.toml` for reasons. It was dropped because `ideas.md` already gives a reason beside every link.
+
+Highlights, notes and drawings go in `annotations/<note>.json`, using the W3C Web Annotation model. Each highlight stores the quoted text, the words around it and its position.
+
+**When a note changes,** the app looks for the quote again using the surrounding words. If there is no single clear match, the highlight moves to an "unplaced" list. It is never deleted or guessed.
+
+Drawings are strokes attached to a section. The reading column has a fixed width so they stay aligned **(call)**.
+
+## Safety
+
+- The server accepts connections only from this laptop, and rejects requests that come from other websites.
+- It can write only to `annotations/` and the "In my own words" section of a note.
+- Saving writes a temporary file, then swaps it in. If the file changed on disk meanwhile, the app shows both versions instead of overwriting.
+- HTML inside notes is cleaned before display.
+- The app never runs git. Commits stay a separate, deliberate step.
+- **The repo is public.** Annotations become public once pushed. The app says so beside the save status.
+
+## Academic standards
+
+- **W3C Web Annotation** for highlights and notes.
+- **BibTeX:** one `references.bib` covering every paper, with a copy button in the reader.
+- **PRISMA:** a search log for any literature review that leads to a thesis.
+- **FAIR:** stable names, open formats, stated licences, and a `CITATION.cff` file.
+
+## Build order
+
+Each step is usable by itself and is approved before the next one starts.
+
+1. **Graph and reader.** Done when all five papers and five ideas appear, clicking one opens it, and the agent undo note shows its figures and equations correctly.
+2. **Highlight and write.** Done when highlights survive a restart and an edit elsewhere in the note, and an edited quote lands in "unplaced".
+3. **Draw.** Done when strokes survive a restart and stay aligned after resizing the window.
+4. **Read-only public site.** The same app without saving, on GitHub Pages.
+
+Later ideas, not planned: spaced quiz review, reading suggestions, and trying Blood for the graph layout.
+
+## Testing
+
+- `core`: automated tests written first, run against the real notes in this repo.
+- `server`: tests for blocked paths, requests from other sites, and files changed during a save.
+- `web`: a browser check of each "done when" line above, with screenshots.
+- Speed target: smooth movement with 500 nodes. The repo has 10 today.
+
+## Needs before starting
+
+- Install Rust and Trunk. The C++ build tools are already here.
+- About 42 GB is free on the disk, and Rust build folders can grow to several GB. They stay out of git.
+
+## Risks
+
+- **Rust has a learning curve.** Each step ends with a plain-language walkthrough, so the owner can explain the code.
+- **Highlighting is the hardest part.** It gets its own step and the most tests.
+- **Few papers means a small graph.** Reading more papers matters more than more features.
