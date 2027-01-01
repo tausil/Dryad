@@ -10,4 +10,5 @@ dryad-core = { path = "../core" }
 gloo-net = { version = "0.8", default-features = false, features = ["http", "json"] }
 leptos = { version = "0.8.23", features = ["csr"] }
 wasm-bindgen = "0.2"
-web-sys = { version = "0.3", features = ["CanvasRenderingContext2d", "DomRect", "HtmlCanvasElement", "Location", "MediaQueryList", "PointerEvent", "WheelEvent"] }
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["CanvasRenderingContext2d", "DomRect", "DomTokenList", "FontFaceSet", "HtmlCanvasElement", "Location", "MediaQueryList", "Path2d", "PointerEvent", "Storage", "TextMetrics", "WheelEvent"] }

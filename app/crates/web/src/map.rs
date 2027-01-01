@@ -6,11 +6,15 @@ use dryad_core::{
     layout::Layout,
 };
 use leptos::{
-    ev, html::Canvas, prelude::*, wasm_bindgen::JsCast, web_sys::CanvasRenderingContext2d,
+    ev,
+    html::Canvas,
+    prelude::*,
+    wasm_bindgen::JsCast,
+    web_sys::{CanvasRenderingContext2d, Path2d},
 };
-use std::f64::consts::{PI, TAU};
 
-const RADIUS: f64 = 9.0;
+/// Half the width of a symbol on the map.
+const RADIUS: f64 = 14.0;
 
 pub struct Scene {
     graph: Graph,
@@ -24,6 +28,10 @@ pub struct Scene {
     press: Option<(Option<usize>, (f64, f64), bool)>,
     hover: Option<usize>,
     running: bool,
+    /// How strongly each node, then each line, is drawn now. Changes glide to their new value.
+    shades: Vec<f64>,
+    /// False until the first frame, which places the view without gliding.
+    placed: bool,
 }
 
 impl Scene {
@@ -35,7 +43,10 @@ impl Scene {
             .filter_map(|e| Some((find(&e.from)?, find(&e.to)?)))
             .collect();
         let layout = Layout::new(graph.nodes.len(), edges.clone());
+        let shades = vec![1.0; graph.nodes.len() + edges.len()];
         Self {
+            shades,
+            placed: false,
             graph,
             edges,
             layout,
@@ -62,8 +73,9 @@ impl Scene {
         )
     }
 
-    /// Zoom and centre so every node and its label fits.
-    fn fit(&mut self, width: f64, height: f64) {
+    /// Zoom and centre so every node and its label fits in the free part of the map.
+    /// Returns true while the view is still gliding there.
+    fn fit(&mut self, (left, top, width, height): (f64, f64, f64, f64), still: bool) -> bool {
         let bounds = |f: fn(&(f64, f64)) -> f64| {
             self.layout
                 .pos
@@ -72,15 +84,26 @@ impl Scene {
                 .fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)))
         };
         let ((x0, x1), (y0, y1)) = (bounds(|p| p.0), bounds(|p| p.1));
-        if x0 <= x1 {
-            self.scale = ((width - 200.0) / (x1 - x0).max(1.0))
-                .min((height - 150.0) / (y1 - y0).max(1.0))
-                .clamp(0.2, 1.6);
-            self.shift = (
-                width / 2.0 - (x0 + x1) / 2.0 * self.scale,
-                height / 2.0 - 12.0 - (y0 + y1) / 2.0 * self.scale,
-            );
+        if x0 > x1 {
+            return false;
         }
+        let scale = ((width - 200.0) / (x1 - x0).max(1.0))
+            .min((height - 100.0) / (y1 - y0).max(1.0))
+            .clamp(0.2, 1.6);
+        let to = (
+            left + width / 2.0 - (x0 + x1) / 2.0 * scale,
+            top + height / 2.0 - 16.0 - (y0 + y1) / 2.0 * scale,
+        );
+        let now = !std::mem::replace(&mut self.placed, true) || still;
+        let moving = glide(&mut self.scale, scale, now, 0.002);
+        let moving = glide(&mut self.shift.0, to.0, now, 0.3) | moving;
+        glide(&mut self.shift.1, to.1, now, 0.3) | moving
+    }
+
+    /// Where a node is on the map, in pixels.
+    pub fn place(&self, id: &str) -> Option<(f64, f64)> {
+        let i = self.graph.nodes.iter().position(|n| n.id == id)?;
+        Some(self.to_screen(self.layout.pos[i]))
     }
 
     fn node_at(&self, at: (f64, f64)) -> Option<usize> {
@@ -106,16 +129,23 @@ impl Scene {
         })
     }
 
-    fn draw(&self, c: &CanvasRenderingContext2d, chosen: &str, show: &[bool]) {
+    /// Returns true while something is still fading.
+    fn draw(
+        &mut self,
+        c: &CanvasRenderingContext2d,
+        chosen: &str,
+        show: &[bool],
+        still: bool,
+    ) -> bool {
         let dark = window()
             .match_media("(prefers-color-scheme: dark)")
             .ok()
             .flatten()
             .is_some_and(|m| m.matches());
-        let (ink, line, back) = if dark {
-            ("#ececec", "#5b6470", "#14171b")
+        let (ink, line, plate, casing) = if dark {
+            ("#eaf3ff", "#8fc4f5", "#10284c", "#071426")
         } else {
-            ("#191919", "#a9b2bd", "#f4f6f9")
+            ("#0a2a5c", "#0a3f93", "#ffffff", "#ffffff")
         };
         let focus = self
             .hover
@@ -124,17 +154,30 @@ impl Scene {
             focus.is_none_or(|f| f == i || self.edges.iter().any(|&e| e == (f, i) || e == (i, f)))
         };
 
-        for &(a, b) in &self.edges {
+        let nodes = self.graph.nodes.len();
+        let goals: Vec<f64> = (0..nodes)
+            .map(|i| match (show[i], near(i)) {
+                (false, _) => 0.12,
+                (true, true) => 1.0,
+                (true, false) => 0.3,
+            })
+            .chain(self.edges.iter().map(|&(a, b)| {
+                let lit = focus.is_none_or(|f| f == a || f == b);
+                match (show[a] && show[b], lit) {
+                    (false, _) => 0.08,
+                    (true, true) => 1.0,
+                    (true, false) => 0.2,
+                }
+            }))
+            .collect();
+        let mut fading = false;
+        for (shade, goal) in self.shades.iter_mut().zip(goals) {
+            fading |= glide(shade, goal, still, 0.01);
+        }
+
+        for (e, &(a, b)) in self.edges.iter().enumerate() {
             let lit = focus.is_some_and(|f| f == a || f == b);
-            c.set_global_alpha(if !show[a] || !show[b] {
-                0.08
-            } else if lit || focus.is_none() {
-                1.0
-            } else {
-                0.2
-            });
-            c.set_stroke_style_str(if lit { ink } else { line });
-            c.set_line_width(if lit { 2.0 } else { 1.4 });
+            c.set_global_alpha(self.shades[nodes + e]);
             let (a, b) = (
                 self.to_screen(self.layout.pos[a]),
                 self.to_screen(self.layout.pos[b]),
@@ -142,78 +185,113 @@ impl Scene {
             c.begin_path();
             c.move_to(a.0, a.1);
             c.line_to(b.0, b.1);
-            c.stroke();
+            for (colour, width) in [(casing, 6.0), (line, if lit { 3.5 } else { 2.0 })] {
+                c.set_stroke_style_str(colour);
+                c.set_line_width(width);
+                c.stroke();
+            }
         }
         c.set_text_align("center");
         c.set_line_join("round");
-        for (i, n) in self.graph.nodes.iter().enumerate() {
-            c.set_global_alpha(if !show[i] {
-                0.1
-            } else if near(i) {
-                1.0
-            } else {
-                0.25
-            });
+        c.set_font("600 13px Saira, sans-serif");
+        // The chosen node's label comes first, then its neighbours'. One that would cover
+        // another label or a symbol is left out.
+        let mut order: Vec<usize> = (0..nodes).collect();
+        order.sort_by_key(|&i| (focus != Some(i), !show[i], !near(i)));
+        let side = RADIUS * 2.0;
+        let signs = (self.layout.pos.iter()).map(|p| self.to_screen(*p));
+        let mut plates: Vec<(f64, f64, f64, f64)> = signs
+            .map(|(x, y)| (x - RADIUS, y - RADIUS, side, side))
+            .collect();
+        for i in order {
             let (x, y) = self.to_screen(self.layout.pos[i]);
-            let r = if focus == Some(i) {
-                RADIUS + 3.0
-            } else {
-                RADIUS
+            let rows = label(&self.graph.nodes[i].title);
+            let wide = |t: &String| c.measure_text(t).map_or(0.0, |m| m.width());
+            let w = rows.iter().map(wide).fold(0.0, f64::max) + 20.0;
+            let h = rows.len() as f64 * 16.0 + 9.0;
+            let (left, top) = (x - w / 2.0, y + RADIUS + 7.0);
+            let covers = |p: &(f64, f64, f64, f64)| {
+                left < p.0 + p.2 && p.0 < left + w && top < p.1 + p.3 && p.1 < top + h
             };
-            shape(c, n.kind, x, y, r);
-            c.set_line_width(2.5);
-            let colour = match (n.kind, dark) {
-                (Kind::Paper | Kind::Unread, false) => "#257de0",
-                (Kind::Paper | Kind::Unread, true) => "#338ced",
-                (Kind::Concept, false) => "#00b894",
-                (Kind::Concept, true) => "#00a888",
-                (Kind::Idea, false) => "#f47230",
-                (Kind::Idea, true) => "#e76624",
-            };
-            c.set_stroke_style_str(colour);
-            c.set_fill_style_str(if n.kind == Kind::Unread { back } else { colour });
+            if focus != Some(i) && plates.iter().any(covers) {
+                continue;
+            }
+            plates.push((left, top, w, h));
+            c.set_global_alpha(self.shades[i]);
+            c.begin_path();
+            let _ = c.round_rect_with_f64(left, top, w, h, 6.0);
+            let on = focus == Some(i);
+            c.set_fill_style_str(if on { "#0a3f93" } else { plate });
             c.fill();
-            c.stroke();
-
-            c.set_font(if focus == Some(i) {
-                "600 13px 'Segoe UI', sans-serif"
-            } else {
-                "13px 'Segoe UI', sans-serif"
-            });
-            c.set_stroke_style_str(back);
-            c.set_line_width(4.0);
-            c.set_fill_style_str(ink);
-            for (row, text) in label(&n.title).iter().enumerate() {
-                let y = y + r + 17.0 + row as f64 * 16.0;
-                let _ = c.stroke_text(text, x, y);
-                let _ = c.fill_text(text, x, y);
+            c.set_fill_style_str(if on { "#ffffff" } else { ink });
+            for (row, text) in rows.iter().enumerate() {
+                let _ = c.fill_text(text, x, top + 17.0 + row as f64 * 16.0);
             }
         }
+        for (i, n) in self.graph.nodes.iter().enumerate() {
+            let (x, y) = self.to_screen(self.layout.pos[i]);
+            let size = RADIUS / 12.0 * if focus == Some(i) { 1.25 } else { 1.0 };
+            c.set_global_alpha(self.shades[i]);
+            c.save();
+            let _ = c.translate(x, y);
+            let _ = c.scale(size, size);
+            let _ = c.translate(-12.0, -12.0);
+            c.set_line_width(1.8);
+            for (path, fill, stroke) in symbol(n.kind) {
+                if let Ok(path) = Path2d::new_with_path_string(path) {
+                    c.set_fill_style_str(fill);
+                    c.fill_with_path_2d(&path);
+                    c.set_stroke_style_str(stroke);
+                    c.stroke_with_path(&path);
+                }
+            }
+            c.restore();
+        }
         c.set_global_alpha(1.0);
+        fading
     }
 }
 
-fn shape(c: &CanvasRenderingContext2d, kind: Kind, x: f64, y: f64, r: f64) {
-    c.begin_path();
-    let points: Vec<(f64, f64)> = match kind {
-        Kind::Paper | Kind::Unread => {
-            let _ = c.arc(x, y, r, 0.0, TAU);
-            return;
-        }
-        Kind::Concept => (0..4).map(|i| (r * 1.25, i as f64 * PI / 2.0)).collect(),
-        Kind::Idea => (0..10)
-            .map(|i| {
-                (
-                    if i % 2 == 0 { r * 1.3 } else { r * 0.62 },
-                    i as f64 * PI / 5.0 - PI / 2.0,
-                )
-            })
-            .collect(),
-    };
-    for (r, a) in points {
-        c.line_to(x + r * a.cos(), y + r * a.sin());
+/// Move a value part of the way to its goal. Returns true until it arrives.
+fn glide(value: &mut f64, goal: f64, now: bool, close: f64) -> bool {
+    if now || (goal - *value).abs() < close {
+        *value = goal;
+        return false;
     }
-    c.close_path();
+    *value += (goal - *value) * 0.2;
+    true
+}
+
+/// The sign for a kind of node, as paths on a 24-unit square with a fill and a line colour.
+/// The map, its key and the list all draw from here.
+fn symbol(kind: Kind) -> Vec<(&'static str, &'static str, &'static str)> {
+    const SIGN: &str = "M7 1h10a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H7a6 6 0 0 1-6-6V7a6 6 0 0 1 6-6z";
+    const PAGE: &str = "M7.5 5.5h5.5L16.5 9v9.5h-9z";
+    const BLUE: &str = "#0a4cae";
+    const NAVY: &str = "#0a2a5c";
+    const NONE: &str = "transparent";
+    match kind {
+        Kind::Paper => vec![
+            (SIGN, BLUE, "#ffffff"),
+            (PAGE, "#ffffff", NONE),
+            ("M9.8 12h4.4M9.8 15h4.4", NONE, BLUE),
+        ],
+        Kind::Unread => vec![(SIGN, "#ffffff", BLUE), (PAGE, NONE, BLUE)],
+        // Two linked rings, as in the logo.
+        Kind::Concept => vec![
+            (SIGN, "#8be3f5", NAVY),
+            (
+                "M5 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M11 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0",
+                NONE,
+                NAVY,
+            ),
+        ],
+        // A block: something to build.
+        Kind::Idea => vec![
+            ("M12 1l9.5 5.5v11L12 23l-9.5-5.5v-11z", "#b9e92c", NAVY),
+            ("M2.5 6.5L12 12l9.5-5.5M12 12v11", NONE, NAVY),
+        ],
+    }
 }
 
 /// The part of a title before its colon, on at most two short lines.
@@ -237,6 +315,47 @@ fn label(title: &str) -> Vec<String> {
     rows
 }
 
+/// The same sign a kind has on the map, for the key and the list.
+pub fn mark(kind: Kind) -> impl IntoView {
+    let paths = symbol(kind).into_iter();
+    let paths = paths.map(|(d, fill, stroke)| view! { <path d=d fill=fill stroke=stroke /> });
+    view! { <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">{paths.collect_view()}</svg> }
+}
+
+/// The part of the map that nothing covers: left, top, width and height.
+fn free(width: f64, height: f64) -> (f64, f64, f64, f64) {
+    let size = |name: &str| {
+        let found = document().query_selector(name).ok().flatten();
+        found.map_or((0.0, 0.0), |e| {
+            let r = e.get_bounding_client_rect();
+            (r.width(), r.height())
+        })
+    };
+    let (post, reader) = (size(".signpost"), size(".reader").0);
+    let beside = post.1 > post.0 * 0.6 && width > 900.0;
+    let left = if beside { post.0 + 30.0 } else { 0.0 };
+    let top = if beside || post.1 == 0.0 {
+        76.0
+    } else {
+        post.1 + 110.0
+    };
+    let right = if width > 900.0 { reader } else { 0.0 };
+    (
+        left,
+        top,
+        (width - left - right).max(260.0),
+        (height - top - 84.0).max(200.0),
+    )
+}
+
+/// Every kind, in reading order, with its name in the key and the list.
+pub const KINDS: [(Kind, &str); 4] = [
+    (Kind::Paper, "Study notes"),
+    (Kind::Unread, "To read"),
+    (Kind::Concept, "Concepts"),
+    (Kind::Idea, "Ideas"),
+];
+
 #[component]
 pub fn Map(
     /// Kept by the app, so positions survive switching to the list and back.
@@ -245,6 +364,8 @@ pub fn Map(
     chosen: RwSignal<String>,
     search: RwSignal<String>,
     topic: RwSignal<String>,
+    /// Set off by the Fit map button.
+    refit: RwSignal<()>,
 ) -> impl IntoView {
     let canvas = NodeRef::<Canvas>::new();
     let tip = RwSignal::new(None::<(f64, f64, String)>);
@@ -337,21 +458,24 @@ pub fn Map(
         tip.set(None);
         animate(scene, canvas, chosen, search, topic);
     };
-    let fit = move |_| {
+    Effect::new(move || {
+        refit.track();
         scene.update_value(|s| s.auto = true);
         animate(scene, canvas, chosen, search, topic);
+    });
+    let key = move || {
+        let kinds = KINDS;
+        let count = |k| graph.with(|g| g.nodes.iter().filter(|n| n.kind == k).count());
+        let used = kinds.into_iter().map(|(k, name)| (k, name, count(k)));
+        used.filter(|(_, _, n)| *n > 0)
+            .map(|(k, name, n)| view! { <li>{mark(k)}<b>{n}</b>" "{name}</li> })
+            .collect_view()
     };
     view! {
-        <canvas node_ref=canvas role="img" aria-label="Graph of papers, concepts and ideas. Use Show list for a keyboard-friendly version."
-            on:pointerdown=pressed on:pointermove=moved on:pointerup=released on:pointercancel=cancelled on:pointerleave=left on:wheel=zoomed on:dblclick=fit />
-        <ul class="legend">
-            <li><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="#257de0" /></svg>"Paper with a note"</li>
-            <li><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="#257de0" stroke-width="2" /></svg>"Not read yet"</li>
-            <li><svg viewBox="0 0 12 12"><path d="M6 0l6 6-6 6-6-6z" fill="#00b894" /></svg>"Concept"</li>
-            <li><svg viewBox="0 0 12 12"><path d="M6 0l1.7 4.1 4.3.4-3.3 2.8 1 4.3L6 9.3l-3.7 2.3 1-4.3L0 4.5l4.3-.4z" fill="#f47230" /></svg>"Idea"</li>
-            <li>"Hover a line to see why. Double-click to fit."</li>
-        </ul>
-        {move || tip.get().map(|(x, y, why)| view! { <div class="tip" style=format!("left:min({x}px, calc(100% - 310px));top:{}px", y + 14.0)>{why}</div> })}
+        <canvas node_ref=canvas role="img" aria-label="Map of papers, concepts and ideas. Use Show list for a keyboard-friendly version."
+            on:pointerdown=pressed on:pointermove=moved on:pointerup=released on:pointercancel=cancelled on:pointerleave=left on:wheel=zoomed on:dblclick=move |_| refit.notify() />
+        <ul class="key" aria-label="Key">{key}</ul>
+        {move || tip.get().map(|(x, y, why)| view! { <div class="tip" style:left=format!("min({x}px, calc(100% - 320px))") style:top=format!("{}px", y + 14.0)>{why}</div> })}
     }
 }
 
@@ -408,13 +532,12 @@ fn frame(
             moving = s.layout.step(held);
         }
         if s.auto {
-            s.fit(w, h);
+            moving |= s.fit(free(w, h), still);
         }
         let _ = ctx.set_transform(dpr, 0.0, 0.0, dpr, 0.0, 0.0);
         ctx.clear_rect(0.0, 0.0, w, h);
         let show = matches(&s.graph, &search.get_untracked(), &topic.get_untracked());
-        s.draw(&ctx, &chosen.get_untracked(), &show);
-        moving
+        s.draw(&ctx, &chosen.get_untracked(), &show, still) || moving
     });
     if moving == Some(true) {
         animate(scene, canvas, chosen, search, topic);
