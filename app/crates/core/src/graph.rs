@@ -83,6 +83,14 @@ pub fn page(files: &Files, id: &str) -> Option<String> {
         .then(|| files.get(&format!("{id}.md")).cloned())?
 }
 
+/// Ids the reader can open.
+pub fn is_page(id: &str) -> bool {
+    id == "ideas"
+        || ["ideas/", "papers/", "concepts/"]
+            .iter()
+            .any(|d| id.starts_with(d))
+}
+
 /// Resolve a relative link from `dir` to a repo path. `None` if it leaves the repo.
 pub fn resolve(dir: &str, link: &str) -> Option<String> {
     let mut parts: Vec<&str> = dir.split('/').filter(|p| !p.is_empty()).collect();
@@ -216,7 +224,7 @@ fn links(line: &str) -> Vec<Link<'_>> {
     let mut out: Vec<Link> = vec![];
     let mut at = 0;
     while let Some(mid) = line[at..].find("](").map(|i| i + at) {
-        let Some(close) = line[mid..].find(')').map(|i| i + mid) else {
+        let Some(close) = closing(&line[mid..]).map(|i| i + mid) else {
             break;
         };
         if let Some(start) = line[at..mid].rfind('[').map(|i| i + at) {
@@ -230,4 +238,18 @@ fn links(line: &str) -> Vec<Link<'_>> {
         at = close + 1;
     }
     out
+}
+
+/// Position of the `)` that ends a link, allowing balanced pairs inside the address.
+fn closing(text: &str) -> Option<usize> {
+    let mut depth = 0;
+    for (i, c) in text.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' if depth == 1 => return Some(i),
+            ')' => depth -= 1,
+            _ => {}
+        }
+    }
+    None
 }

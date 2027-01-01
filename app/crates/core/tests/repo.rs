@@ -191,3 +191,17 @@ fn no_node_sits_on_a_line_it_does_not_belong_to() {
         }
     }
 }
+
+#[test]
+fn links_work_or_become_plain_text() {
+    let h = render::html("[readme](../README.md) [ideas](../ideas.md)", "papers");
+    assert!(
+        !h.contains("#README") && h.contains("readme") && h.contains("href=\"#ideas\""),
+        "{h}"
+    );
+    let g = graph::build(&files(&[(
+        "README.md",
+        "## A\n\n- [P](https://x.org/a_(b)) and more\n",
+    )]));
+    assert_eq!(g.nodes[0].url, "https://x.org/a_(b)");
+}

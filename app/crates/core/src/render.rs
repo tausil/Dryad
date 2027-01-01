@@ -1,4 +1,4 @@
-use crate::graph::resolve;
+use crate::graph::{is_page, resolve};
 use pulldown_cmark::{CowStr, Event, Options, Parser, Tag, TagEnd};
 use pulldown_latex::{Parser as Latex, RenderConfig, Storage, config::DisplayMode, push_mathml};
 
@@ -74,7 +74,7 @@ fn link(url: &str, dir: &str) -> Option<String> {
     let path = resolve(dir, url)?;
     Some(format!(
         "<a href=\"#{}\">",
-        escape(path.strip_suffix(".md")?)
+        escape(path.strip_suffix(".md").filter(|id| is_page(id))?)
     ))
 }
 
