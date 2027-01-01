@@ -105,9 +105,6 @@ fn App() -> impl IntoView {
                 .await
         }
         .await;
-        if let Some(body) = document().body() {
-            let _ = body.class_list().add_1("ready");
-        }
         // The map measures its labels, so its font has to be there first.
         if let Ok(fonts) = document().fonts().ready() {
             let _ = wasm_bindgen_futures::JsFuture::from(fonts).await;
@@ -115,6 +112,9 @@ fn App() -> impl IntoView {
         match result {
             Ok(g) => graph.set(g),
             Err(_) => error.set("The notes could not be loaded. Check that the Dryad server is still running, then reload.".into()),
+        }
+        if let Some(body) = document().body() {
+            let _ = body.class_list().add_1("ready");
         }
     });
     let topics = move || {

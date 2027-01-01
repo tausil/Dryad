@@ -176,7 +176,7 @@ where
             let current = move || (viewer.page.get() == n).then_some("true");
             view! {
                 <button class="thumb" aria-label=format!("Page {n}") aria-current=current on:click=move |_| viewer.go(n)>
-                    <img src=picture(n) alt="" width="612" height="792" />
+                    <img src=picture(n) alt="" width="612" height="792" loading="lazy" />
                     <span>{n}</span>
                 </button>
             }
@@ -198,7 +198,7 @@ where
             }).collect_view();
             view! {
                 <div class="sheet" role="group" aria-label=format!("Page {} of {count}", i + 1) style:--w=page.width.to_string() style:--t=page.height.to_string()>
-                    <img src=picture(i + 1) alt="" draggable="false" on:load=drawn />
+                    <img src=picture(i + 1) alt="" draggable="false" loading="lazy" on:load=drawn />
                     {lines}
                 </div>
             }

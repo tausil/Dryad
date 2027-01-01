@@ -24,7 +24,7 @@ You need [Rust](https://rustup.rs) with the `wasm32-unknown-unknown` target, and
 ## Reading a note
 
 - Arrow keys and Page Down scroll. Type a page number to jump.
-- Ctrl and the mouse wheel zoom. The double arrow fits the page to the window.
+- Ctrl and the mouse wheel zoom. The double arrow fits the page to the width of the window.
 - Text on the pages can be selected, copied and found with Ctrl+F.
 - **Links**, beside the page pictures, lists what the note connects to and why.
 - Escape closes the note.

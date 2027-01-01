@@ -118,7 +118,7 @@ Each step is usable by itself and is approved before the next one starts.
 
 ### Proposed: find connected papers
 
-Not approved yet. For each paper in the library, ask [OpenAlex](https://openalex.org) which papers cite it, then rank them by how many references they share with it. A trial on the security note put two studies of AI assistants and security APIs first, each sharing 13 of its 63 references. OpenAlex's own "related" list shared at most 4. Semantic Scholar's first five suggestions were general web security papers.
+Not approved yet. For each paper in the library, ask [OpenAlex](https://openalex.org) which papers cite it, then rank them by how many references they share with it. A trial on 1 January 2027 with the security note put two studies of AI assistants and security APIs first, each sharing 13 of its 63 references. OpenAlex's own "related" list shared at most 4. Semantic Scholar's first five suggestions were general web security papers.
 
 Suggestions would appear as faint nodes with the reason, such as "cites this and shares 13 references". Nothing joins the library until the owner adds it. Only paper identifiers would be sent, never notes or highlights.
 

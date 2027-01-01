@@ -123,11 +123,14 @@ async fn figure(State(dirs): State<Arc<Dirs>>, UrlPath(path): UrlPath<String>) -
     }
 }
 
-/// The built PDF of a study note. Only notes that exist are accepted, so no other file can be asked for.
+/// The built PDF of a study note. The name may hold only letters, digits and hyphens, so no
+/// other folder can be reached.
 fn pdf_of(repo: &Path, id: &str) -> Option<PathBuf> {
-    (id.starts_with("papers/") && graph::page(&notes(repo), id).is_some())
-        .then(|| repo.join(format!("{id}.pdf")))
-        .filter(|pdf| pdf.is_file())
+    let name = id.strip_prefix("papers/")?;
+    let safe = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    let note = repo.join("papers").join(name).with_extension("md");
+    let pdf = note.with_extension("pdf");
+    (safe && note.is_file() && pdf.is_file()).then_some(pdf)
 }
 
 async fn pdf_text(State(dirs): State<Arc<Dirs>>, UrlPath(id): UrlPath<String>) -> Response {

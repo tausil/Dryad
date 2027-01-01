@@ -29,10 +29,10 @@ pub fn Reader(graph: RwSignal<Graph>, chosen: RwSignal<String>) -> impl IntoView
         if let Some(p) = pane.get() {
             let _ = p.focus();
         }
+        waiting.set(id.starts_with("papers/"));
         if id.is_empty() || id.contains("://") {
             return;
         }
-        waiting.set(id.starts_with("papers/"));
         let for_pdf = id.clone();
         spawn_local(async move {
             let text = match Request::get(&format!("/api/page/{id}")).send().await {
